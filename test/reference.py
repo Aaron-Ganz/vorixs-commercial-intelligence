@@ -24,6 +24,8 @@ lowest = lambda *cs: max((c for c in cs if c), key=CONF.index, default='measured
 def model(s, basis):
     M = s['modules']; Y = 5 if num(s['finance'].get('years'), 5) >= 5 else 3
     inv = s['investment']; fee1 = pos(inv['annualFee']); esc = max(D(-1), num(inv['escalator']))
+    stepF = None if inv.get('stepUpFee') in (None, '') else pos(inv['stepUpFee']); stepY = max(2, int(num(inv.get('stepUpYear'), 2)))
+    feeB = lambda y: stepF if stepF is not None and y >= stepY else fee1
     impl = pos(inv['implHours']) * pos(inv['implRate']) + pos(inv['deploymentFee'])
     support = pos(inv['support'])
     co = s.get('confOverrides') or {}
@@ -64,9 +66,9 @@ def model(s, basis):
         cash = rel if ad['enabled'] and ad['cashConfirmed'] else D(0)
         tools = []
         if a['enabled'] and curve is not None:
-            tools.append({'id': 'agent-model', 'group': 'agent-identity', 'sav': curve[0], 'conf': lowest(a['conf'], a.get('avoidConf') or 'illustrative'), 'derived': True})
+            tools.append({'id': 'agent-model', 'group': 'agent-identity', 'sav': curve[0], 'conf': lowest(a['conf'], a.get('avoidConf') or 'illustrative'), 'derived': True, 'status': 'avoid'})
         for t in so['tooling']:
-            tools.append({'id': t['id'], 'group': t['group'], 'sav': pos(t['amount']) * (c01(t['avoid']) if t['status'] in ('avoid', 'retire') else 0), 'conf': t['conf'], 'derived': False})
+            tools.append({'id': t['id'], 'group': t['group'], 'sav': pos(t['amount']) * (c01(t['avoid']) if t['status'] in ('avoid', 'retire') else 0), 'conf': t['conf'], 'derived': False, 'status': t['status']})
         notes = s.get('overlapNotes') or {}
         for k, groups in OVERLAP.items():
             hit = [t for t in tools if t['sav'] > 0 and t['group'] in groups]
@@ -93,6 +95,14 @@ def model(s, basis):
             if t['sav'] != 0: L.append(['tool-' + t['id'], 'op', t['sav'], co.get('tool-' + t['id']) or t['conf']])
         if sec['rel'] != 0: L.append(['admin', 'op' if sec['cash'] > 0 else 'rel', sec['rel'], co.get('admin') or sec['adConf']])
     if dist: L.append(['contribution', 'contrib', dist['rr'], co.get('contribution') or dist['conf']])
+    bdef = s.get('budgetDefault') or 'planned'; bo = s.get('budgeted') or {}
+    tstat = {('tool-' + t['id']): t['status'] for t in (sec['tools'] if sec else [])}
+    for l in L:
+        st = tstat.get(l[0])
+        if bdef == 'all': dflt = True
+        elif bdef == 'planned': dflt = st in ('avoid', 'retire') or l[0] in ('admin', 'contribution')
+        else: dflt = st == 'retire' or l[0] in ('admin', 'contribution')
+        l.append(True if l[0] == 'contribution' else (bool(bo[l[0]]) if l[0] in bo else dflt))
     allL = [list(x) for x in L]
     filt = set()
     for l in L:
@@ -101,7 +111,8 @@ def model(s, basis):
     gross = sum((l[2] for l in L if l[1] == 'op'), D(0))
     contrib = dist['rr'] if dist and keep('contribution') else D(0)
     ovY = lambda y: over[y - 1] if curve is not None and over else D(0)
-    ainv = fee1 + support + ovY(1); net = gross + contrib - ainv
+    ainv = (stepF if stepF is not None else fee1) + support + ovY(1); net = gross + contrib - ainv
+    gb = sum((l[2] for l in L if l[1] == 'op' and l[4]), D(0)); ebit = gb + contrib - ainv
     one = mig['avoided'] if mig and (not basis or (co.get('migration') or mig['conf']) in basis) else D(0)
     r1 = min(D(1), max(D(0), num(s.get('realizationY1'), '0.5')))
     tmv = num(s['migration'].get('timingMonth'), 12); tmv = tmv if tmv != 0 else D(12)
@@ -116,7 +127,7 @@ def model(s, basis):
         if sec: g_ += sum((t['sav'] for t in sec['tools'] if not t['derived'] and keep('tool-' + t['id'])), D(0)) * rp
         if sec and keep('admin'): g_ += sec['cash'] * rp
         ct = dist['drow'](y, rp) if dist and keep('contribution') else D(0)
-        fee = fee1 * (1 + esc) ** (y - 1); invest = fee + ovY(y) + support + (impl if y == 1 else 0)
+        fee = feeB(y) * (1 + esc) ** (y - 1); invest = fee + ovY(y) + support + (impl if y == 1 else 0)
         years.append({'gross': g_, 'contribution': ct, 'oneTime': one if y == ty else D(0), 'fee': fee + ovY(y), 'support': support, 'investment': invest, 'net': g_ + ct + (one if y == ty else 0) - invest})
     cumN = lambda n: sum((y['net'] for y in years[:n]), D(0)); invN = lambda n: sum((y['investment'] for y in years[:n]), D(0))
     d = max(D(0), num(s['finance'].get('discountRate'), '0.12'))
@@ -132,22 +143,26 @@ def model(s, basis):
     payback = min(Y * 12, lastNeg + 1) if invN(Y) > 0 and bal >= D('-0.005') else None
     rev = pos(s['customer']['revenue']); cv = gross + contrib
     met = {'annualGross': gross, 'contribution': contrib, 'annualInvestment': ainv, 'annualNet': net, 'oneTime': one,
-           'threeYear': cumN(min(3, Y)), 'fiveYear': cumN(5) if Y >= 5 else None, 'npv': npv, 'ebitda': net,
-           'marginBps': net / rev * 10000 if rev > 0 else None, 'ev': net * pos(s['finance'].get('multiple')),
+           'threeYear': cumN(min(3, Y)), 'fiveYear': cumN(5) if Y >= 5 else None, 'npv': npv, 'ebitda': ebit, 'ebitdaVsAlt': net, 'avoidedFuture': gross - gb,
+           'marginBps': ebit / rev * 10000 if rev > 0 else None, 'ev': ebit * pos(s['finance'].get('multiple')),
            'customerValue': cv, 'retainedShare': (cv - ainv) / cv if cv > 0 else None, 'roi3': cumN(min(3, Y)) / invN(min(3, Y)) if invN(min(3, Y)) else None,
            'paybackMonths': payback}
     return met, years, allL, [ovY(y) for y in range(1, Y + 1)]
 
 def price(allL, deal, ov):
     base_for = lambda tiers: sum((l[2] for l in allL if l[1] != 'rel' and l[3] in tiers), D(0))
-    tf = TIERS[deal['tier']]; floor = max(D(0), num(deal.get('customFloor'))) if tf is None else D(tf)
+    pol = deal.get('policy') or 'hybrid'
+    tf = TIERS[deal['tier']]; tfloor = max(D(0), num(deal.get('customFloor'))) if tf is None else D(tf)
     cap = min(D(1), max(D(0), num(deal.get('capture'), '0.10')))
-    base = base_for(CONF[:2]); sugg = max(floor, base * cap)
-    ladder = [max(floor, base_for(CONF[:k]) * cap) for k in (1, 2, 3, 4)]
+    base = base_for(CONF[:2]); modeled = base_for(CONF); low = max(D(0), modeled * D('0.15'))
+    floor = D(0) if pol == 'lower' else tfloor
+    std = max(tfloor, base * cap); sugg = low if pol == 'lower' else std
+    ladder = [(max(D(0), base_for(CONF[:k]) * D('0.15')) if pol == 'lower' else max(tfloor, base_for(CONF[:k]) * cap)) for k in (1, 2, 3, 4)]
     lst = sugg if deal.get('listPrice') in (None, '') else pos(deal['listPrice'])
     disc = c01(deal.get('discount')); final = lst * (1 - disc)
-    rt = TIERS.get(deal.get('refTier') or deal['tier']); rfloor = floor if rt is None else D(rt)
-    ref = max(rfloor, base * min(D(1), max(D(0), num(deal.get('refCapture'), '0.10'))))
+    entry = min(low, final) if pol == 'hybrid' else None
+    rt = TIERS.get(deal.get('refTier') or deal['tier']); rfloor = tfloor if rt is None else D(rt)
+    ref = low if pol == 'lower' else max(rfloor, base * min(D(1), max(D(0), num(deal.get('refCapture'), '0.10'))))
     eff = max(disc, (1 - final / sugg) if sugg > 0 else D(0), (1 - final / ref) if ref > 0 else D(0))
     band = next((b for b in BANDS if eff <= b[0] + D('1e-9')), BANDS[-1])
     below = final < floor - D('0.005')
@@ -155,11 +170,16 @@ def price(allL, deal, ov):
     esc = max(D(-1), num(deal.get('escalator'), '0.05')); term = min(10, max(1, int(num(deal.get('term'), 3).to_integral_value(rounding=ROUND_HALF_UP))))
     sup, dn, dep = pos(deal.get('support')), pos(deal.get('downstream')), pos(deal.get('deploymentFee'))
     oy = lambda y: ov[y - 1] if y <= len(ov) else D(0)
-    tcv = sum((final * (1 + esc) ** (y - 1) + oy(y) + sup + dn + (dep if y == 1 else 0) for y in range(1, term + 1)), D(0))
-    acv = final + sup + dn + oy(1); dlv = acv * c01(num(deal.get('deliveryPct'), '0.15'))
+    feeY = lambda y: (entry if entry is not None and y < 2 else final) * (1 + esc) ** (y - 1)
+    bill = [(feeY(y), oy(y), sup, dn, dep if y == 1 else D(0)) for y in range(1, term + 1)]
+    tcv = sum((f + o + a + d + e for f, o, a, d, e in bill), D(0))
+    acv = feeY(1) + sup + dn + oy(1); dlv = acv * c01(num(deal.get('deliveryPct'), '0.15'))
     rate = c01(num(deal.get('commissionRate'), COMM[deal['commission']]))
+    basis = deal.get('commissionBasis') or ('all' if deal['commission'] == 'distribution' else 'all')
+    cb = lambda b: b[0] if basis == 'software' else (b[0] + b[1] + b[3] if basis == 'recurring' else sum(b))
+    cbase = sum((cb(b) for b in bill), D(0)); abase = cb(bill[0]) - (bill[0][4] if basis == 'all' else 0)
     return {'base': base, 'suggested': sugg, 'ladder': ladder, 'final': final, 'effDiscount': eff, 'approver': approver, 'belowFloor': below, 'tcv': tcv, 'acv': acv, 'delivery': dlv,
-            'contracted': tcv * rate, 'collected': pos(deal.get('collectedToDate')) * rate, 'annualComm': acv * rate, 'net': acv - dlv - acv * rate}
+            'contracted': cbase * rate, 'collected': pos(deal.get('collectedToDate')) * rate, 'annualComm': abase * rate, 'net': acv - dlv - abase * rate, 'year1Fee': feeY(1)}
 
 diffs = {}; fails = []; n = 0; npf = 0
 def cmp_(key, ref, eng, i, tol=D('0.015')):
@@ -196,7 +216,7 @@ for line in sys.stdin:
     for ey in o['years']: cmp_('identity TCO alt - vx = net - contribution', D(str(ey['net'])) - D(str(ey['contribution'])), D(str(ey['altCost'])) - D(str(ey['vxCost'])), rec['i'], D('0.03'))
     cmp_('identity B-C = net - contribution', D(str(o['m']['annualNet'])) - D(str(o['m']['contribution'])), o['savingsBvsC'], rec['i'], D('0.011'))
     p = price(model(s, None)[2] if rec['basis'] else allL, rec['deal'], ov); ep = o['price']
-    for k in ('base', 'suggested', 'final', 'tcv', 'acv', 'delivery'): cmp_('price.' + k, p[k], ep[k], rec['i'], D('0.06'))
+    for k in ('base', 'suggested', 'final', 'tcv', 'acv', 'delivery', 'year1Fee'): cmp_('price.' + k, p[k], ep[k], rec['i'], D('0.06'))
     for j, (a_, b_) in enumerate(zip(p['ladder'], ep['ladder'])): cmp_('price.ladder', a_, b_, rec['i'], D('0.02'))
     cmp_('price.effDiscount', p['effDiscount'], ep['effDiscount'], rec['i'])
     if p['approver'] != ep['approver']:

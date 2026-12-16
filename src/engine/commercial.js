@@ -18,23 +18,34 @@
     return r2(b);
   }
 
+  // Pricing policies (Aaron, 16 Dec): 'hybrid' (default), 'floors', 'lower' — switchable per deal.
+  //   floors: fee = max(tier floor, validated value × capture)
+  //   lower:  fee = max(minimum, modeled value × lower capture)            (Frame A)
+  //   hybrid: year-1 entry fee = lower-policy fee; steps up to the floors fee from the step-up year,
+  //           contingent on the 30-day evaluation validating the value      (Frame A → Frame B)
   function price(result, deal, cfg) {
+    const policy = deal.policy || cfg.pricingPolicy || 'floors';
     const tier = cfg.tiers.find(t => t.id === deal.tier) || cfg.tiers[0];
-    const floor = Math.max(0, tier.floor === null ? num(deal.customFloor) : num(tier.floor));
+    const tierFloor = Math.max(0, tier.floor === null ? num(deal.customFloor) : num(tier.floor));
     const capture = Math.min(1, Math.max(0, num(deal.capture, cfg.defaultCapture)));
     const base = baseFor(result, cfg.pricingBaseTiers, cfg); // result must be unfiltered (all confidence tiers)
-    const suggested = r2(Math.max(floor, base * capture));
-    const ladder = LADDER.map(L => { const b = baseFor(result, L.tiers, cfg); return { id: L.id, label: L.label, base: b, fee: r2(Math.max(floor, b * capture)), floorBinds: b * capture <= floor }; });
+    const modeled = baseFor(result, ['measured', 'confirmed', 'published', 'illustrative'], cfg);
+    const lowCap = Math.min(1, Math.max(0, num(cfg.lowerCapture, 0.15))), lowMin = Math.max(0, num(cfg.lowerMinimum, 0));
+    const lowerFee = r2(Math.max(lowMin, modeled * lowCap));
+    const floor = policy === 'lower' ? lowMin : tierFloor;
+    const standard = r2(Math.max(tierFloor, base * capture));
+    const suggested = policy === 'lower' ? lowerFee : standard;
+    const ladder = LADDER.map(L => { const b = baseFor(result, L.tiers, cfg); const fee = policy === 'lower' ? r2(Math.max(lowMin, b * lowCap)) : r2(Math.max(tierFloor, b * capture)); return { id: L.id, label: L.label, base: b, fee, floorBinds: policy === 'lower' ? b * lowCap <= lowMin : b * capture <= tierFloor }; });
     const list = deal.listPrice === null || deal.listPrice === undefined || deal.listPrice === '' ? suggested : Math.max(0, num(deal.listPrice));
     const discount = Math.min(1, Math.max(0, num(deal.discount)));
-    const final = r2(list * (1 - discount));
-    // Approval on the effective discount vs the suggested fee (catches list-price overrides);
-    // below-floor always escalates to the top band's approver unless one is set explicitly
-    // Policy reference price: the template's tier at the default capture rate. Moving the tier, the capture
-    // rate or a custom floor below it is an effective discount and routes for approval like any other.
+    const final = r2(list * (1 - discount));                       // standard annual fee (after step-up in hybrid)
+    const entryFee = policy === 'hybrid' ? r2(Math.min(lowerFee, final)) : null;   // hybrid year-1 fee, set by policy
+    const stepUpYear = Math.max(2, Math.round(num(cfg.stepUpYear, 2)));
+    // Policy reference price (template tier at default capture, or the lower-policy fee): moving below it
+    // through tier, capture, list override or discount is an effective discount and routes for approval.
     const refTier = cfg.tiers.find(t => t.id === deal.refTier) || tier;
-    const refFloor = refTier.floor === null ? floor : Math.max(0, num(refTier.floor));
-    const reference = r2(Math.max(refFloor, base * Math.min(1, Math.max(0, num(deal.refCapture, cfg.defaultCapture)))));
+    const refFloor = refTier.floor === null ? tierFloor : Math.max(0, num(refTier.floor));
+    const reference = policy === 'lower' ? lowerFee : r2(Math.max(refFloor, base * Math.min(1, Math.max(0, num(deal.refCapture, cfg.defaultCapture)))));
     const effDiscount = Math.max(discount, suggested > 0 ? 1 - final / suggested : 0, reference > 0 ? 1 - final / reference : 0);
     const bands = cfg.approvalBands.slice().sort((a, b) => a.upTo - b.upTo);
     const band = bands.find(b => effDiscount <= b.upTo + 1e-9) || bands[bands.length - 1];
@@ -49,26 +60,40 @@
     const downstream = Math.max(0, num(deal.downstream));
     const deploy = Math.max(0, num(deal.deploymentFee));
     const ovY = y => result.years && result.years[y - 1] ? num(result.years[y - 1].overage) : 0;
-    const acv = r2(final + support + downstream + ovY(1));
+    const feeY = y => r2((entryFee !== null && y < stepUpYear ? entryFee : final) * Math.pow(1 + esc, y - 1));
+    const acv = r2(feeY(1) + support + downstream + ovY(1));
     let tcv = 0; const billing = [];
-    for (let y = 1; y <= term; y++) { const fee = r2(final * Math.pow(1 + esc, y - 1)); const amt = r2(fee + ovY(y) + support + downstream + (y === 1 ? deploy : 0)); billing.push({ year: y, fee, overage: ovY(y), amount: amt }); tcv += amt; }
+    for (let y = 1; y <= term; y++) { const fee = feeY(y); const amt = r2(fee + ovY(y) + support + downstream + (y === 1 ? deploy : 0)); billing.push({ year: y, fee, overage: ovY(y), support, downstream, deploy: y === 1 ? deploy : 0, amount: amt }); tcv += amt; }
     tcv = r2(tcv);
     const delivery = r2(acv * Math.min(1, Math.max(0, num(deal.deliveryPct, cfg.deliveryPct))));
     const gm = acv ? (acv - delivery) / acv : null;
     const preset = cfg.commissionPresets.find(p => p.id === deal.commission) || cfg.commissionPresets[0];
     const rate = Math.min(1, Math.max(0, num(deal.commissionRate, preset.rate)));
+    // Commission base is set per engagement: software fee only, recurring license revenue
+    // (software + overage + downstream), or all contracted revenue (incl. support and one-time fees)
+    const basis = deal.commissionBasis || preset.basis || cfg.commissionBasisDefault || 'all';
+    const cb = b => basis === 'software' ? b.fee : basis === 'recurring' ? b.fee + b.overage + b.downstream : b.amount;
+    const contractedBase = r2(billing.reduce((a, b) => a + cb(b), 0));
+    const annualBase = r2(cb(billing[0]) - (basis === 'all' ? billing[0].deploy : 0));
     const collected = Math.max(0, num(deal.collectedToDate));
-    const commissionContracted = r2(tcv * rate);
+    const commissionContracted = r2(contractedBase * rate);
     const commissionCollected = r2(collected * rate);
-    const commissionAnnual = r2(acv * rate);
+    const commissionAnnual = r2(annualBase * rate);
     const customerValue = result.metrics.customerValue;
     return {
-      tier, floor, capture, base, suggested, reference, ladder, list, discount, effDiscount, final, esc, term, belowFloor, approver, needsApproval,
-      acv, tcv, billing, delivery, gm, commission: { preset, rate, contracted: commissionContracted, collected: commissionCollected, annual: commissionAnnual, basis: cfg.commissionBasis },
+      policy, tier, floor, tierFloor, capture, base, modeled, lowerFee, standard, suggested, reference, ladder, list, discount, effDiscount, final, entryFee, stepUpYear, year1Fee: feeY(1), esc, term, belowFloor, approver, needsApproval,
+      acv, tcv, billing, delivery, gm, commission: { preset, rate, basis, contractedBase, contracted: commissionContracted, collected: commissionCollected, annual: commissionAnnual },
       netContribution: r2(acv - delivery - commissionAnnual),
       valueCaptured: customerValue > 0 ? final / customerValue : null,
-      recon: [['Pricing base (' + cfg.pricingBaseTiers.join(' + ') + ' recurring value)', base], ['× value capture', capture], ['vs ' + tier.label + ' floor', floor], ['= suggested annual software fee', suggested], ['list price', list], ['− discount ' + Math.round(discount * 1000) / 10 + '%', -r2(list * discount)], ['= final annual software fee', final]]
+      recon: policy === 'lower'
+        ? [['Modeled recurring value (all confidence tiers)', modeled], ['× lower-policy capture', lowCap], ['vs minimum fee', lowMin], ['= suggested annual fee', suggested], ['list price', list], ['− discount ' + Math.round(discount * 1000) / 10 + '%', -r2(list * discount)], ['= final annual fee', final]]
+        : [['Pricing base (' + cfg.pricingBaseTiers.join(' + ') + ' recurring value)', base], ['× value capture', capture], ['vs ' + tier.label + ' floor', tierFloor], ['= standard annual fee', standard], ['list price', list], ['− discount ' + Math.round(discount * 1000) / 10 + '%', -r2(list * discount)], ['= final standard fee' + (policy === 'hybrid' ? ' (from year ' + stepUpYear + ')' : ''), final]].concat(policy === 'hybrid' ? [['Hybrid year-1 entry fee: modeled value ' + r2(modeled) + ' × ' + lowCap, entryFee]] : [])
     };
+  }
+
+  // Run the same deal under every policy for side-by-side comparison
+  function comparePolicies(result, deal, cfg) {
+    return ['hybrid', 'floors', 'lower'].map(pol => ({ policy: pol, p: price(result, Object.assign({}, deal, { policy: pol, listPrice: null, discount: 0 }), cfg) }));
   }
 
   function portfolioPrice(pf, cfg) {
@@ -78,5 +103,5 @@
     });
   }
 
-  return { price, portfolioPrice, LADDER, baseFor };
+  return { price, comparePolicies, portfolioPrice, LADDER, baseFor };
 });

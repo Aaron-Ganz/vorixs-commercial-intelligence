@@ -13,6 +13,10 @@
       { id: 'oem', label: 'OEM / Distribution', floor: null }
     ],
     archetypeTier: { 'growth-saas': 'foundation', 'midmarket-saas': 'enterprise', 'ent-software': 'universal-ent', 'ai-native': 'universal-ent', 'health-tech': 'enterprise', 'health-svcs': 'universal-ent', 'fin-services': 'universal-ent', 'large-ent': 'universal-group', 'crit-infra': 'crit-infra', 'msp': 'oem' },
+    pricingPolicy: 'hybrid',       // decided 16 Dec 2026: hybrid default; floors and lower switchable per deal
+    lowerCapture: 0.15,            // lower policy / hybrid entry: share of modeled recurring value
+    lowerMinimum: 0,               // review: minimum annual fee under the lower policy
+    stepUpYear: 2,                 // hybrid: standard fee applies from this contract year, after the evaluation validates value
     captureOptions: [0.05, 0.10, 0.15],
     defaultCapture: 0.10,
     pricingBaseTiers: ['measured', 'confirmed'],   // decided 16 Dec 2026: quote on measured + customer-confirmed; ladder shows higher tiers
@@ -29,9 +33,9 @@
       { id: 'direct', label: 'Direct introduction', rate: 0.05 },
       { id: 'partner', label: 'Partner-assisted introduction', rate: 0.06 },
       { id: 'active', label: 'Active commercial development', rate: 0.10 },
-      { id: 'distribution', label: 'Distribution development (10% minimum)', rate: 0.10 }
+      { id: 'distribution', label: 'Distribution development (10% minimum)', rate: 0.10, basis: 'all' }
     ],
-    commissionBasis: 'collected',
+    commissionBasisDefault: 'all',  // decided: flexible per engagement (software / recurring / all contracted)
     deliveryPct: 0.15,      // review
     termYears: 3,           // review
     review: [
@@ -44,7 +48,10 @@
       { id: 'list-discount', text: 'Alternative vendor discount against published list price is 0%. Negotiated pricing is likely lower.' },
       { id: 'msp', text: 'MSP / MSSP and critical-infrastructure cohorts use placeholder economics (spec marks them Custom).' },
       { id: 'timing', text: 'One-time avoided spend lands at month 12 (conservative timing).' },
-      { id: 'sustainable', text: 'Sustainable EBITDA uses the fully ramped year-1 run-rate (no agent growth).' }
+      { id: 'sustainable', text: 'Sustainable EBITDA uses the fully ramped year-1 run-rate (no agent growth); PE can switch to year 3 or 5.' },
+      { id: 'budget-default', text: 'Budget status default: planned and retired items count as budgeted; avoided personnel and compute overhead do not until the customer confirms they are in plan.' },
+      { id: 'lower-min', text: 'Lower policy and hybrid entry fee: 15% of modeled recurring value, no minimum fee. Hybrid steps up to the standard fee in year 2.' },
+      { id: 'elasticity', text: 'Revenue scaling for imported companies uses an elasticity of 0.7 (drivers grow slower than revenue). Enter actual agents, compute and migration where known.' }
     ]
   };
 });

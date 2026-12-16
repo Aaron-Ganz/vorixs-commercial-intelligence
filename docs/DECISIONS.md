@@ -44,3 +44,18 @@ Still open (P1): compute methods C and D, infrastructure and channel modes, mont
 ## Open decisions after the five-team review (16 Dec 2026)
 
 See `REVIEW-LOG.md` → "Needs a decision from Aaron": pricing policy (A / B / hybrid), EBITDA basis for EV, approval reference price, below-floor approver rule, commission base, Vorixs agent entitlement and overage, upside multiple, revenue scaling for imported companies.
+
+## Decided — 16 Dec 2026 (round 3, after the team review)
+
+| # | Decision | Choice |
+|---|---|---|
+| 8 | Pricing policy | All three available and switchable per deal: **hybrid (default)**, keep floors, lower floors. Hybrid = year-1 entry fee at 15% of modeled value, stepping up to the standard fee from year 2 once the 30-day evaluation validates the value. Side-by-side comparison on every deal. |
+| 9 | EBITDA basis | **Layered.** EBITDA vs plan (savings on budgeted or planned spend + contribution − Vorixs) drives margin and EV. Savings on alternative spend not in plan are shown as avoided future spend and never capitalized. Budget status set per value line. |
+| 10 | Agent entitlement | **Still open, modeled both ways.** Universal (default) or included agents + overage per scenario, plus an internal comparison bench. |
+| 11 | Valuation multiple | **Separate selector** (default 12x), independent of the scenario case; PE cohorts can override. |
+| 12 | Approval reference price | **On:** tier or capture changes below the template price count as discounts. |
+| 13 | Below-floor approver | **Always the top approver.** |
+| 14 | Commission base | **Flexible per engagement:** software fee only, recurring license revenue, or all contracted revenue (distribution preset defaults to all contracted). |
+| 15 | Revenue scaling | **Enter actual drivers per company** (agents, compute, migration); optional scaling to revenue with an elasticity (default 0.7) only where drivers are blank. |
+
+Consequence to review: with the budgeted-only basis and today's tier floors, the demo scenarios show negative EBITDA vs plan (e.g. TA illustrative −$2.0M, EV −$24.5M) while avoided future spend is $4.4M. Customers confirming planned spend (hires, tooling) or a lower-fee policy changes this.

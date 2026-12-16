@@ -139,7 +139,7 @@ t('Margin-mode distribution does not also deduct delivery cost', () => {
 });
 
 console.log('Commercial engine (internal)');
-const deal = (o = {}) => Object.assign({ tier: 'universal-ent', capture: 0.10, discount: 0, listPrice: null, term: 3, escalator: 0.05, commission: 'direct' }, o);
+const deal = (o = {}) => Object.assign({ policy: 'floors', tier: 'universal-ent', capture: 0.10, discount: 0, listPrice: null, term: 3, escalator: 0.05, commission: 'direct' }, o);
 t('Fee = greater of floor or validated value × capture (floor binds on illustrative-only value)', () => {
   const r = C.run(C.fromArchetype('ent-software')); const p = K.price(r, deal(), I);
   assert.strictEqual(p.base, 0); assert.strictEqual(p.suggested, 250000); assert.ok(p.ladder[3].base > 0);
@@ -266,6 +266,42 @@ t('Portfolio: entered revenue scales economics only when asked', () => {
   const c = [{ id: 'x', archetype: 'ent-software', count: 1, participating: true, revenue: 600e6 }];
   const off = C.portfolio({ caseId: 'base', cohorts: c, commercialization: {} }), on = C.portfolio({ caseId: 'base', cohorts: c, commercialization: {}, scaleToRevenue: true });
   assert.strictEqual(off.totals.revenue, 600e6); assert.ok(on.totals.gross > off.totals.gross);
+});
+
+console.log('Decisions round 3 (16 Dec 2026)');
+t('Hybrid: year-1 entry fee = 15% of modeled value, standard fee from year 2', () => {
+  const r = C.run(C.fromArchetype('ent-software')); const p = K.price(r, deal({ policy: 'hybrid', escalator: 0 }), I);
+  assert.strictEqual(p.entryFee, Math.round(0.15 * p.modeled * 100) / 100); assert.strictEqual(p.final, 250000); assert.strictEqual(p.billing[0].fee, p.entryFee); assert.strictEqual(p.billing[1].fee, 250000);
+  assert.ok(!p.needsApproval, 'policy-set entry fee needs no approval');
+});
+t('Lower policy: fee = 15% of modeled value; floors do not apply', () => {
+  const r = C.run(C.fromArchetype('ent-software')); const p = K.price(r, deal({ policy: 'lower' }), I);
+  assert.strictEqual(p.final, Math.round(0.15 * 330000 * 100) / 100); assert.ok(!p.belowFloor);
+});
+t('All three policies compared side by side', () => {
+  const r = C.run(C.fromArchetype('ent-software')); const c = K.comparePolicies(r, deal(), I);
+  assert.deepStrictEqual(c.map(x => x.policy), ['hybrid', 'floors', 'lower']); assert.ok(c[2].p.year1Fee < c[1].p.year1Fee);
+});
+t('Commission base is flexible: software < recurring < all contracted', () => {
+  const r = C.run(C.fromArchetype('ent-software')); const d = { support: 20000, downstream: 50000, deploymentFee: 10000 };
+  const [sw, rc, al] = ['software', 'recurring', 'all'].map(b => K.price(r, deal(Object.assign({ commissionBasis: b }, d)), I).commission.contracted);
+  assert.ok(sw < rc && rc < al); assert.strictEqual(sw, Math.round((250000 + 262500 + 275625) * 0.05 * 100) / 100);
+});
+t('Engine: hybrid step-up fee schedule flows through the yearly model', () => {
+  const s = C.fromArchetype('ent-software'); s.investment.annualFee = 50000; s.investment.stepUpFee = 250000; s.investment.escalator = 0;
+  const r = C.run(s); assert.strictEqual(r.years[0].fee, 50000); assert.strictEqual(r.years[1].fee, 250000); assert.strictEqual(r.metrics.annualInvestment, 250000);
+});
+t('EBITDA layers: budgeted spend drives EV; avoided future spend shown separately', () => {
+  const r = C.run(C.fromArchetype('ent-software')); const m = r.metrics;
+  assert.ok(Math.abs(m.ebitda + m.avoidedFuture - m.ebitdaVsAlt) < 0.02); assert.strictEqual(m.ev, Math.round(m.ebitda * 12 * 100) / 100);
+  const s = C.fromArchetype('ent-software'); s.budgetDefault = 'all'; assert.strictEqual(C.run(s).metrics.ebitda, C.run(s).metrics.ebitdaVsAlt);
+  const s2 = C.fromArchetype('ent-software'); s2.budgeted = { fte: true }; assert.ok(C.run(s2).metrics.ebitda > m.ebitda);
+});
+t('Portfolio: portfolio-level multiple and per-company drivers', () => {
+  const c = [{ id: 'x', archetype: 'ent-software', count: 1, participating: true, agents: 6000 }];
+  const a = C.portfolio({ caseId: 'upside', cohorts: c, commercialization: {}, multiple: 12 }); assert.strictEqual(a.cohorts[0].multiple, 12);
+  const b = C.portfolio({ caseId: 'base', cohorts: [{ id: 'x', archetype: 'ent-software', count: 1, participating: true }], commercialization: {} });
+  assert.ok(a.cohorts[0].perCo.annualGross !== b.cohorts[0].perCo.annualGross);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
