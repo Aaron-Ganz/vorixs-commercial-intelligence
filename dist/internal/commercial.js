@@ -30,12 +30,17 @@
     const final = r2(list * (1 - discount));
     // Approval on the effective discount vs the suggested fee (catches list-price overrides);
     // below-floor always escalates to the top band's approver unless one is set explicitly
-    const effDiscount = suggested > 0 ? Math.max(discount, 1 - final / suggested) : discount;
+    // Policy reference price: the template's tier at the default capture rate. Moving the tier, the capture
+    // rate or a custom floor below it is an effective discount and routes for approval like any other.
+    const refTier = cfg.tiers.find(t => t.id === deal.refTier) || tier;
+    const refFloor = refTier.floor === null ? floor : Math.max(0, num(refTier.floor));
+    const reference = r2(Math.max(refFloor, base * Math.min(1, Math.max(0, num(deal.refCapture, cfg.defaultCapture)))));
+    const effDiscount = Math.max(discount, suggested > 0 ? 1 - final / suggested : 0, reference > 0 ? 1 - final / reference : 0);
     const bands = cfg.approvalBands.slice().sort((a, b) => a.upTo - b.upTo);
     const band = bands.find(b => effDiscount <= b.upTo + 1e-9) || bands[bands.length - 1];
     const belowFloor = final < floor - 0.005;
     const top = bands[bands.length - 1].approver;
-    const approver = belowFloor ? (cfg.belowFloorApprover || top) : (effDiscount > 1e-9 ? band.approver : null);
+    const approver = belowFloor && cfg.belowFloorRule !== 'band' ? (cfg.belowFloorApprover || top) : (effDiscount > 1e-9 ? band.approver : null);
     const needsApproval = belowFloor || effDiscount > 1e-9;
     // Contract economics
     const esc = Math.max(-1, num(deal.escalator, cfg.escalator));
@@ -43,9 +48,10 @@
     const support = Math.max(0, num(deal.support));
     const downstream = Math.max(0, num(deal.downstream));
     const deploy = Math.max(0, num(deal.deploymentFee));
-    const acv = r2(final + support + downstream);
+    const ovY = y => result.years && result.years[y - 1] ? num(result.years[y - 1].overage) : 0;
+    const acv = r2(final + support + downstream + ovY(1));
     let tcv = 0; const billing = [];
-    for (let y = 1; y <= term; y++) { const fee = r2(final * Math.pow(1 + esc, y - 1)); const amt = r2(fee + support + downstream + (y === 1 ? deploy : 0)); billing.push({ year: y, fee, amount: amt }); tcv += amt; }
+    for (let y = 1; y <= term; y++) { const fee = r2(final * Math.pow(1 + esc, y - 1)); const amt = r2(fee + ovY(y) + support + downstream + (y === 1 ? deploy : 0)); billing.push({ year: y, fee, overage: ovY(y), amount: amt }); tcv += amt; }
     tcv = r2(tcv);
     const delivery = r2(acv * Math.min(1, Math.max(0, num(deal.deliveryPct, cfg.deliveryPct))));
     const gm = acv ? (acv - delivery) / acv : null;
@@ -57,7 +63,7 @@
     const commissionAnnual = r2(acv * rate);
     const customerValue = result.metrics.customerValue;
     return {
-      tier, floor, capture, base, suggested, ladder, list, discount, effDiscount, final, belowFloor, approver, needsApproval,
+      tier, floor, capture, base, suggested, reference, ladder, list, discount, effDiscount, final, esc, term, belowFloor, approver, needsApproval,
       acv, tcv, billing, delivery, gm, commission: { preset, rate, contracted: commissionContracted, collected: commissionCollected, annual: commissionAnnual, basis: cfg.commissionBasis },
       netContribution: r2(acv - delivery - commissionAnnual),
       valueCaptured: customerValue > 0 ? final / customerValue : null,

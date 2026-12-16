@@ -230,5 +230,43 @@ t('Commercialization unticked removes it from portfolio EBITDA', () => {
   assert.ok(Math.abs(on.totals.ebitda - off.totals.ebitda - 1275000) < 0.01);
 });
 
+console.log('Team review regressions (16 Dec 2026, round 2)');
+t('Payback on recurring savings is reported separately from one-time savings', () => {
+  const r = C.run(C.fromArchetype('health-svcs')); assert.ok(r.metrics.annualNet < 0); assert.strictEqual(r.metrics.paybackRecurring, null); assert.ok(r.metrics.paybackMonths !== null);
+  assert.ok(r.metrics.oneTimeShare3 > 0.5);
+});
+t('Vorixs cost is not flat when agents exceed the licensed count (spec §9)', () => {
+  const s = C.fromArchetype('ent-software'); s.investment.agentsIncluded = 2000; s.investment.overage = 50; s.investment.escalator = 0;
+  const r = C.run(s); assert.strictEqual(r.years[0].overage, 0); assert.strictEqual(r.years[1].overage, 1000 * 50); assert.ok(r.curve[4].license > r.curve[0].license);
+  assert.strictEqual(r.metrics.annualInvestment, 250000);
+});
+t('Five-year TCO: alternative minus Vorixs equals net minus contribution every year', () => {
+  ['ent-software', 'ai-native', 'health-svcs'].forEach(k => { const r = C.run(C.fromArchetype(k)); r.years.forEach(y => assert.ok(Math.abs((y.altCost - y.vxCost) - (y.net - y.contribution)) < 0.02, k + ' y' + y.year)); });
+});
+t('Validated-only basis: Path C one-time keeps the full migration requirement', () => {
+  const s = C.fromArchetype('ent-software'); const r = C.run(s, { basis: ['measured'] }); assert.strictEqual(r.paths.C.oneTime, r.paths.B.oneTime + r.implementation);
+});
+t('Tier or capture changes below the policy reference price require approval', () => {
+  const r = C.run(C.fromArchetype('ent-software'));
+  const p = K.price(r, Object.assign(deal(), { refTier: 'universal-ent', refCapture: 0.10, tier: 'foundation' }), I); assert.ok(p.needsApproval); assert.ok(p.belowFloor === false); assert.ok(p.effDiscount > 0.79);
+  const q = K.price(r, Object.assign(deal(), { refTier: 'universal-ent', refCapture: 0.10 }), I); assert.ok(!q.needsApproval);
+});
+t('Portfolio: commercialization cannot exceed participating companies', () => {
+  const llr = D.portfolios.find(p => p.id === 'llr'); const none = C.portfolio({ caseId: 'base', cohorts: llr.cohorts.map(c => Object.assign({}, c, { participating: 0 })), commercialization: llr.commercialization });
+  assert.strictEqual(none.totals.contribution, 0); assert.strictEqual(none.totals.ev, 0);
+});
+t('Portfolio: a multiple of 0 is honored, not replaced by 12x', () => {
+  const pf = C.portfolio({ caseId: 'base', cohorts: [{ id: 'x', archetype: 'ai-native', count: 1, participating: true, multiple: 0 }], commercialization: {} }); assert.strictEqual(pf.totals.ev, 0);
+});
+t('Portfolio: EV basis year 5 uses the escalated fee', () => {
+  const ta = D.portfolios.find(p => p.id === 'ta'); const a = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization, evBasis: 'y5', escalator: 0.05 }); const b = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization, evBasis: 'y5', escalator: 0.5 });
+  assert.ok(b.totals.ev < a.totals.ev);
+});
+t('Portfolio: entered revenue scales economics only when asked', () => {
+  const c = [{ id: 'x', archetype: 'ent-software', count: 1, participating: true, revenue: 600e6 }];
+  const off = C.portfolio({ caseId: 'base', cohorts: c, commercialization: {} }), on = C.portfolio({ caseId: 'base', cohorts: c, commercialization: {}, scaleToRevenue: true });
+  assert.strictEqual(off.totals.revenue, 600e6); assert.ok(on.totals.gross > off.totals.gross);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -3,7 +3,7 @@
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n = x => (x === null || x === undefined || x === '' || isNaN(Number(x))) ? null : Number(x);
   function money(x, o = {}) {
-    x = n(x); if (x === null) return '—';
+    x = n(x); if (x === null || !isFinite(x)) return '—';
     const neg = x < 0, a = Math.abs(x);
     let s;
     if (o.full) s = '$' + a.toLocaleString('en-US', { maximumFractionDigits: a < 100 ? 2 : 0 });
@@ -25,23 +25,23 @@
     const x = parseFloat(s); return isNaN(x) ? null : (neg ? -1 : 1) * x * m;
   }
 
-  const COL = { cobalt: '#2338B5', royal: '#202E94', midnight: '#171C59', interactive: '#344BD0', light: '#B8CEF5', gray: '#94A3B8', grid: '#DCE4EF', ink: '#101B30', ink2: '#64748B', burgundy: '#853447' };
+  const COL = { cobalt: '#2338B5', royal: '#202E94', midnight: '#171C59', interactive: '#344BD0', light: '#B8CEF5', gray: '#94A3B8', grid: '#DCE4EF', ink: '#101B30', ink2: '#586378', burgundy: '#853447' };
 
   // Line chart: {labels:[], series:[{name,values,color,dash,width}], fmt}
   function line(el, cfg) {
     const draw = () => {
-      const W = Math.max(320, el.clientWidth), H = cfg.height || 300, P = { l: 64, r: 16, t: 16, b: 34 };
-      const all = cfg.series.flatMap(s => s.values).filter(v => v !== null);
-      const max = niceMax(Math.max(1, ...all)), min = Math.min(0, ...all);
+      const W = Math.max(240, el.clientWidth || 600), narrow = W < 460, H = cfg.height || (narrow ? 240 : 300), P = { l: narrow ? 52 : 64, r: narrow ? 10 : 16, t: 18, b: 34 };
+      const all = cfg.series.flatMap(s => s.values).filter(v => v !== null && isFinite(v));
+      const tk = ticks(Math.min(0, ...all), Math.max(1, ...all)), max = tk.hi, min = tk.lo;
       const x = i => P.l + (W - P.l - P.r) * (cfg.labels.length === 1 ? 0.5 : i / (cfg.labels.length - 1));
       const y = v => P.t + (H - P.t - P.b) * (1 - (v - min) / (max - min || 1));
       let g = '';
-      for (let k = 0; k <= 4; k++) { const v = min + (max - min) * k / 4; g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="${COL.grid}"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" class="ax">${esc(money(v))}</text>`; }
-      cfg.labels.forEach((l, i) => g += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" class="ax">${esc(l)}</text>`);
+      tk.out.forEach(v => { g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? '#94A3B8' : COL.grid}"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" class="ax">${esc(money(v))}</text>`; });
+      cfg.labels.forEach((l, i) => g += `<text x="${x(i)}" y="${H - 10}" text-anchor="${i === 0 ? 'start' : i === cfg.labels.length - 1 ? 'end' : 'middle'}" class="ax">${esc(narrow ? String(l).replace('Year ', 'Y') : l)}</text>`);
       cfg.series.forEach(s => {
-        const pts = s.values.map((v, i) => v === null ? null : [x(i), y(v)]).filter(Boolean);
-        g += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width || 2.25}" ${s.dash ? 'stroke-dasharray="5 4"' : ''} points="${pts.map(p => p.join(',')).join(' ')}"/>`;
-        pts.forEach(p => g += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#fff" stroke="${s.color}" stroke-width="2"/>`);
+        const pts = s.values.map((v, i) => v === null || !isFinite(v) ? null : [x(i), y(v)]).filter(Boolean);
+        g += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width || 2.25}" ${s.dash ? `stroke-dasharray="${s.dash === true ? '6 4' : s.dash}"` : ''} points="${pts.map(p => p.join(',')).join(' ')}"/>`;
+        pts.forEach(p => g += s.marker === 'square' ? `<rect x="${p[0] - 3}" y="${p[1] - 3}" width="6" height="6" fill="#fff" stroke="${s.color}" stroke-width="2"/>` : `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#fff" stroke="${s.color}" stroke-width="2"/>`);
         const last = pts[pts.length - 1];
         if (last && s.endLabel !== false) g += `<text x="${Math.min(last[0], W - P.r)}" y="${last[1] - 9}" text-anchor="end" class="lbl" fill="${s.color}">${esc(money(s.values[s.values.length - 1]))}</text>`;
       });
@@ -53,23 +53,23 @@
   // Waterfall: items [{label, value, kind:'pos'|'neg'|'total'}]
   function waterfall(el, items, cfg = {}) {
     const draw = () => {
-      const W = Math.max(320, el.clientWidth), H = cfg.height || 280, P = { l: 64, r: 12, t: 22, b: 54 };
+      const W = Math.max(240, el.clientWidth || 600), narrow = W < 520, H = cfg.height || 280, P = { l: narrow ? 50 : 64, r: 8, t: 22, b: 54 };
       let run = 0; const bars = items.map(it => {
         let a, b; if (it.kind === 'total') { a = 0; b = it.value; run = it.value; } else { a = run; b = run + it.value; run = b; }
         return Object.assign({}, it, { a, b });
       });
       const vals = bars.flatMap(b => [b.a, b.b]);
-      const max = niceMax(Math.max(1, ...vals)), min = Math.min(0, ...vals);
+      const tk = ticks(Math.min(0, ...vals), Math.max(1, ...vals)), max = tk.hi, min = tk.lo;
       const y = v => P.t + (H - P.t - P.b) * (1 - (v - min) / (max - min || 1));
       const bw = (W - P.l - P.r) / bars.length;
       let g = '';
-      for (let k = 0; k <= 4; k++) { const v = min + (max - min) * k / 4; g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="${COL.grid}"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" class="ax">${esc(money(v))}</text>`; }
+      tk.out.forEach(v => { g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? '#94A3B8' : COL.grid}"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" class="ax">${esc(money(v))}</text>`; });
       bars.forEach((b, i) => {
         const x0 = P.l + i * bw + bw * 0.16, w = bw * 0.68, top = y(Math.max(b.a, b.b)), h = Math.max(1, Math.abs(y(b.a) - y(b.b)));
         const fill = b.kind === 'total' ? (b.value < 0 ? COL.burgundy : COL.midnight) : b.value < 0 ? COL.burgundy : COL.cobalt;
         g += `<rect x="${x0}" y="${top}" width="${w}" height="${h}" fill="${fill}"/>`;
-        g += `<text x="${x0 + w / 2}" y="${top - 6}" text-anchor="middle" class="lbl">${esc(money(b.value))}</text>`;
-        const words = String(b.label).split(' '); const mid = Math.ceil(words.length / 2);
+        g += `<text x="${x0 + w / 2}" y="${top - 6}" text-anchor="middle" class="lbl"${narrow ? ' style="font-size:10px"' : ''}>${esc(money(b.value))}</text>`;
+        const words = String(narrow && b.short ? b.short : b.label).split(' '); const mid = Math.ceil(words.length / 2);
         g += `<text x="${x0 + w / 2}" y="${H - 34}" text-anchor="middle" class="ax">${esc(words.slice(0, mid).join(' '))}</text><text x="${x0 + w / 2}" y="${H - 20}" text-anchor="middle" class="ax">${esc(words.slice(mid).join(' '))}</text>`;
         if (i < bars.length - 1 && bars[i + 1].kind !== 'total') g += `<line x1="${x0 + w}" x2="${x0 + bw}" y1="${y(b.b)}" y2="${y(b.b)}" stroke="${COL.gray}" stroke-dasharray="2 2"/>`;
       });
@@ -80,8 +80,9 @@
 
   // Horizontal bar rows (HTML): rows [{label, value, color, note}]
   function hbars(rows, o = {}) {
-    const max = Math.max(1, ...rows.map(r => Math.abs(r.value || 0)));
-    return `<div class="hb">${rows.map(r => `<div class="hb-r"><div class="hb-l">${esc(r.label)}${r.note ? `<span>${esc(r.note)}</span>` : ''}</div><div class="hb-t"><i style="width:${(Math.abs(r.value || 0) / max * 100).toFixed(2)}%;background:${r.value < 0 ? COL.burgundy : (r.color || COL.cobalt)}"></i></div><div class="hb-v${r.value < 0 ? ' neg' : ''}">${esc(o.fmt ? o.fmt(r.value) : money(r.value))}</div></div>`).join('')}</div>`;
+    const max = Math.max(1, ...rows.map(r => Math.abs(r.value || 0))); const div = rows.some(r => r.value < 0);
+    const bar = r => { const w = Math.abs(r.value || 0) / max * (div ? 50 : 100); const c = r.value < 0 ? COL.burgundy : (r.color || COL.cobalt); return div ? `<i style="position:absolute;top:0;bottom:0;${r.value < 0 ? `right:50%` : `left:50%`};width:${w.toFixed(2)}%;background:${c}"></i><b style="position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#94A3B8"></b>` : `<i style="width:${w.toFixed(2)}%;background:${c}"></i>`; };
+    return `<div class="hb">${rows.map(r => `<div class="hb-r"><div class="hb-l">${esc(r.label)}${r.note ? `<span>${esc(r.note)}</span>` : ''}</div><div class="hb-t"${div ? ' style="position:relative"' : ''}>${bar(r)}</div><div class="hb-v${r.value < 0 ? ' neg' : ''}">${esc(o.fmt ? o.fmt(r.value) : money(r.value))}</div></div>`).join('')}</div>`;
   }
 
   // Stacked horizontal (allocation / three-path): segs [{label, value, color}]
@@ -100,6 +101,11 @@
     }).join('')}</div>`;
   }
 
+  function ticks(min, max, n = 4) {
+    const span = (max - min) || Math.abs(max) || 1; const raw = span / n; const p = Math.pow(10, Math.floor(Math.log10(raw))); const m = raw / p;
+    const step = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+    const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step; const out = []; for (let v = lo; v <= hi + step / 2; v += step) out.push(Math.abs(v) < step / 1e6 ? 0 : v); return { lo, hi, out };
+  }
   function legend(series) { return `<div class="lg">${series.map(s => `<span><i style="background:${s.color}${s.dash ? ';opacity:.6' : ''}"></i>${esc(s.name)}</span>`).join('')}</div>`; }
   function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; const st = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]; return st.find(x => m <= x) * p; }
   const observers = new WeakMap();

@@ -24,6 +24,7 @@
       { upTo: 1.00, approver: 'CEO' }
     ],
     belowFloorApprover: null,   // null = top approval band
+    belowFloorRule: 'top',      // 'top' = always the top band; 'band' = approver by discount band (open decision)
     commissionPresets: [
       { id: 'direct', label: 'Direct introduction', rate: 0.05 },
       { id: 'partner', label: 'Partner-assisted introduction', rate: 0.06 },

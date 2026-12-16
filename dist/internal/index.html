@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--cobalt:#2338B5;--royal:#202E94;--midnight:#171C59;--blue:#344BD0;--light:#B8CEF5;--canvas:#F5F6FA;--white:#fff;--ink:#101B30;--ink2:#64748B;--line:#DCE4EF;--risk:#853447;--riskbg:#F5F0F0;--serif:'Source Serif 4',Georgia,serif;--sans:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+:root{color-scheme:light;--cobalt:#2338B5;--royal:#202E94;--midnight:#171C59;--blue:#344BD0;--light:#B8CEF5;--canvas:#F5F6FA;--white:#fff;--ink:#101B30;--ink2:#586378;--line:#DCE4EF;--risk:#853447;--riskbg:#F5F0F0;--serif:'Source Serif 4',Georgia,serif;--sans:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--canvas);color:var(--ink)}
 body{font:15px/1.5 var(--sans);font-feature-settings:'tnum' 1,'cv11' 1;overflow-x:clip}
@@ -19,6 +19,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;margin:0
 .neg{color:var(--risk)!important}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+html{scroll-padding-top:96px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -70,10 +71,11 @@ nav.nav button[aria-current=page]{color:var(--ink);border-bottom-color:var(--cob
 .sum .lab{color:#AFC0EE}
 .sum b{font:600 22px/1.2 var(--sans);font-variant-numeric:tabular-nums}
 .sum b.neg{color:#F2B8C4!important}
+@media(max-width:600px){.sum{grid-template-columns:repeat(2,minmax(0,1fr));padding:8px 16px;gap:4px 12px}.sum b{font-size:17px}.sum .lab{font-size:10px}}
 </style>
 <div class="ctx" id="ctx"></div>
 <nav class="nav" id="nav" aria-label="Sections"></nav>
-<div class="sum" id="sum" aria-live="polite"></div>
+<div class="sum" id="sum"></div><div id="live" class="sr" aria-live="polite"></div>
 
 <style>
 main{padding:20px max(3vw,16px) 48px;max-width:1480px;margin:0 auto}
@@ -90,9 +92,10 @@ main{padding:20px max(3vw,16px) 48px;max-width:1480px;margin:0 auto}
 .fld:last-child{border-bottom:0}
 .fld label{font-size:14px;color:var(--ink)}
 .fld label small{display:block;color:var(--ink2);font-size:12px;line-height:1.35}
-.fld input,.fld select{width:100%;height:40px;border:1px solid var(--line);border-radius:2px;padding:0 10px;font-size:16px;background:#fff;text-align:right;font-variant-numeric:tabular-nums}
+.fld input,.fld select{width:100%;height:40px;border:1px solid #8492A6;border-radius:2px;padding:0 10px;font-size:16px;background:#fff;text-align:right;font-variant-numeric:tabular-nums}
 .fld select{text-align:left;font-size:14px}
 .fld input:hover,.fld select:hover{border-color:var(--light)}
+[aria-invalid=true]{border-color:var(--risk)!important;background:var(--riskbg)!important}
 .fld .u{position:relative}
 .fld .u em{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--ink2);font-size:13px;pointer-events:none}
 .fld .u input{padding-right:26px}
@@ -144,7 +147,7 @@ table.t th{text-align:left;font:600 11px/1.3 var(--sans);letter-spacing:.08em;te
 table.t td{padding:8px;border-bottom:1px solid #EEF2F7;vertical-align:top}
 table.t td.r,table.t th.r{text-align:right;font-variant-numeric:tabular-nums}
 table.t tr.tot td{font-weight:700;border-top:1px solid var(--ink);border-bottom:0}
-table.t input,table.t select{height:34px;border:1px solid var(--line);border-radius:2px;padding:0 6px;font-size:14px;width:100%;background:#fff}
+table.t input,table.t select{height:34px;border:1px solid #8492A6;border-radius:2px;padding:0 6px;font-size:14px;width:100%;background:#fff}
 table.t input{text-align:right}
 .scroll{overflow-x:auto}
 .chip{display:inline-block;font:600 10.5px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:4px 6px;border-radius:2px;border:1px solid;white-space:nowrap}
@@ -187,16 +190,28 @@ dialog.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .pres{position:fixed;inset:0;z-index:40;background:#fff;display:none;flex-direction:column}
 .pres.on{display:flex}
 .pres .hdr-in{min-height:72px;padding:16px 4vw}
-.pres-body{flex:1;overflow:auto;padding:4vh 6vw}
-.pres-body h2{font-size:clamp(30px,4vw,52px);margin-bottom:8px}
-.pres-body .sub{color:var(--ink2);font-size:18px;margin-bottom:4vh}
+.pres-body{flex:1;overflow:auto;padding:3.2vh 5vw 2vh}
+.pres-body .s-head{font:600 clamp(24px,2.6vw,46px)/1.15 var(--serif);letter-spacing:-.01em;margin:1.2vh 0 3vh;max-width:62ch;color:var(--ink)}
+.pres-body .s-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:3.5vw;align-items:start}
+@media(max-width:900px){.pres-body .s-grid{grid-template-columns:minmax(0,1fr)}}
+.pres-body .sub{color:var(--ink2);font-size:clamp(14px,1.1vw,20px)}
+.pres-body .ax{font-size:13px}.pres-body .lbl{font-size:13px}
+.pres-body table.t{font-size:clamp(13px,1vw,17px)}
+.pres-body .s-draft{display:inline-block;background:var(--riskbg);color:var(--risk);border-left:3px solid var(--risk);font:700 12px/1 var(--sans);letter-spacing:.1em;padding:8px 10px;margin:0 0 1vh}
+.pres-paths{grid-template-columns:minmax(0,1fr)}.pres-paths b{font-size:clamp(24px,2.4vw,40px)!important}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:1.5vh}
+.steps div{background:#fff;padding:1.4vh 1vw;display:flex;gap:10px;align-items:baseline}
+.steps b{font:600 clamp(18px,1.6vw,28px)/1 var(--sans);color:var(--cobalt)}
+.steps span{font-size:clamp(13px,1vw,17px)}
 .pres-foot{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:12px 4vw;border-top:1px solid var(--line)}
-.pres-foot .dots{display:flex;gap:6px}
+.pres-foot .dots{display:flex;gap:6px;align-items:center}
 .pres-foot .dots i{width:28px;height:3px;background:var(--line)}
 .pres-foot .dots i.on{background:var(--cobalt)}
-.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;border-top:2px solid var(--ink)}
-.pk>div{padding:20px 20px 20px 0;border-bottom:1px solid var(--line)}
-.pk b{display:block;font:600 clamp(30px,3.4vw,48px)/1.05 var(--sans);font-variant-numeric:tabular-nums;margin-top:8px}
+.pres-foot .cnt{margin-left:10px;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:2px solid var(--ink)}
+.pk>div{padding:1.8vh 1.2vw 1.8vh 0;border-bottom:1px solid var(--line)}
+.pk small{display:block;color:var(--ink2);font-size:clamp(12px,.9vw,15px);margin-top:4px}
+.pk b{display:block;font:600 clamp(26px,2.9vw,52px)/1.05 var(--sans);font-variant-numeric:tabular-nums;margin-top:6px}
 .pk b.pos{color:var(--cobalt)}
 </style>
 <div class="pres" id="pres" role="dialog" aria-label="Executive presentation">

@@ -9,10 +9,10 @@
       { id: 'demo-hc', label: 'Healthcare technology (sample)', archetype: 'health-tech', customer: { name: 'Sample healthcare technology company', industry: 'Healthcare technology' } }
     ],
     portfolios: [
-      { id: 'ta', label: 'TA Associates (illustrative)', sponsor: 'TA Associates', note: 'Hypothetical 20-company cohort mix, not TA’s actual selected portfolio companies.',
+      { id: 'ta', /*@internal*/label: 'TA Associates (illustrative)', sponsor: 'TA Associates', note: 'Hypothetical 20-company cohort mix, not TA’s actual selected portfolio companies.', /*@/internal*/neutral: 'Illustrative growth-equity portfolio A (20 companies)',
         cohorts: [cohort('ta-es', 'ent-software', 8), cohort('ta-ht', 'health-tech', 4), cohort('ta-fs', 'fin-services', 3), cohort('ta-ai', 'ai-native', 3), cohort('ta-le', 'large-ent', 2)],
         commercialization: { companies: 0, addressable: 200, adoption: 0.15, price: 20000, wholesale: 7500, delivery: 4000 } },
-      { id: 'llr', label: 'LLR Partners (illustrative)', sponsor: 'LLR Partners', note: 'Hypothetical 20-company cohort mix, not LLR’s actual selected portfolio companies.',
+      { id: 'llr', /*@internal*/label: 'LLR Partners (illustrative)', sponsor: 'LLR Partners', note: 'Hypothetical 20-company cohort mix, not LLR’s actual selected portfolio companies.', /*@/internal*/neutral: 'Illustrative growth-equity portfolio B (20 companies)',
         cohorts: [cohort('llr-mm', 'midmarket-saas', 8), cohort('llr-es', 'ent-software', 4), cohort('llr-ht', 'health-tech', 3), cohort('llr-ai', 'ai-native', 2), cohort('llr-msp', 'msp', 2, { label: 'Managed technology / distribution' }), cohort('llr-ft', 'fin-services', 1, { label: 'Financial technology' })],
         commercialization: { companies: 5, addressable: 200, adoption: 0.15, price: 20000, wholesale: 7500, delivery: 4000 } }
     ],
