@@ -2,6 +2,12 @@
 
 Project URL: `https://wflryypqixgizxmvgakq.supabase.co`. Keys never go into chat, code or GitHub; the publishable key goes into Vercel environment variables when the internal app is wired up (phase B).
 
+## Status (16 Dec 2026)
+
+Done by Claude in Aaron's browser, with his approval: sign-ups turned off; setup script run (verified byte-for-byte against the tested file; all 8 tables have row-level security on and no anonymous access); `aaron.ganz@vorixs.com` invited and made admin. Vercel project `vorixs-commercial-intelligence` deploys `main` automatically to https://vorixs-commercial-intelligence.vercel.app (customer app only; internal files return 404; noindex and CSP headers on).
+
+Next (phase B): host the internal app behind Supabase sign-in, set Authentication → URL Configuration → Site URL to that address, then resend the invitation (the first invitation's link points at the default Site URL).
+
 ## One-time steps (about 5 minutes)
 
 1. **Turn off open sign-ups.** Authentication -> Sign In / Providers -> turn off *Allow new users to sign up*. Keep the Email provider on (sign-in by emailed link).
