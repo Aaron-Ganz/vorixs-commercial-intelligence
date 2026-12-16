@@ -1,0 +1,49 @@
+/* Vorixs Commercial Intelligence — INTERNAL commercial configuration.
+   Never shipped in the customer build. All values editable in Licensing & Pricing → Settings.
+   Items marked review:true are placeholders awaiting Aaron's sign-off (not set by the spec). */
+(function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(); else root.VXInternal = f(); })(this, function () {
+  return {
+    tiers: [
+      { id: 'foundation', label: 'Foundation', floor: 50000 },
+      { id: 'enterprise', label: 'Enterprise', floor: 150000 },
+      { id: 'universal-ent', label: 'Universal Enterprise', floor: 250000 },
+      { id: 'universal-group', label: 'Universal Group', floor: 500000 },
+      { id: 'crit-infra', label: 'Critical Infrastructure', floor: 500000 },
+      { id: 'strategic', label: 'Strategic Portfolio', floor: 1000000 },
+      { id: 'oem', label: 'OEM / Distribution', floor: null }
+    ],
+    archetypeTier: { 'growth-saas': 'foundation', 'midmarket-saas': 'enterprise', 'ent-software': 'universal-ent', 'ai-native': 'universal-ent', 'health-tech': 'enterprise', 'health-svcs': 'universal-ent', 'fin-services': 'universal-ent', 'large-ent': 'universal-group', 'crit-infra': 'crit-infra', 'msp': 'oem' },
+    captureOptions: [0.05, 0.10, 0.15],
+    defaultCapture: 0.10,
+    pricingBaseTiers: ['measured', 'confirmed'],   // decided 16 Dec 2026: quote on measured + customer-confirmed; ladder shows higher tiers
+    oneTimeInBase: false,                          // decided 16 Dec 2026: one-time avoided spend never priced into the annual fee
+    escalator: 0.05,                               // decided 16 Dec 2026: default 5%, editable per deal
+    approvalBands: [                               // decided: customizable with approvals; starting values are placeholders
+      { upTo: 0.10, approver: 'Deal lead' },
+      { upTo: 0.20, approver: 'CFO' },
+      { upTo: 1.00, approver: 'CEO' }
+    ],
+    belowFloorApprover: 'CEO',
+    commissionPresets: [
+      { id: 'direct', label: 'Direct introduction', rate: 0.05 },
+      { id: 'partner', label: 'Partner-assisted introduction', rate: 0.06 },
+      { id: 'active', label: 'Active commercial development', rate: 0.10 },
+      { id: 'distribution', label: 'Distribution development (10% minimum)', rate: 0.10 }
+    ],
+    commissionBasis: 'collected',
+    deliveryPct: 0.15,      // review
+    termYears: 3,           // review
+    review: [
+      { id: 'approval-bands', text: 'Discount approval bands start at 10% Deal lead / 20% CFO / above CEO. Placeholder until you set them.' },
+      { id: 'delivery', text: 'Vorixs delivery cost is 15% of annual contract value. Placeholder for gross margin.' },
+      { id: 'term', text: 'Default contract term is 3 years for total contract value.' },
+      { id: 'realization', text: 'Year-1 benefit realization is 50% (deployment ramp), 100% from year 2.' },
+      { id: 'affected', text: 'Affected compute share defaults to 10% of eligible compute. The spec leaves it deployment-specific.' },
+      { id: 'impl', text: 'Customer implementation effort is 40 engineering hours at the case hourly rate (FTE cost ÷ 1,800 h).' },
+      { id: 'list-discount', text: 'Alternative vendor discount against published list price is 0%. Negotiated pricing is likely lower.' },
+      { id: 'msp', text: 'MSP / MSSP and critical-infrastructure cohorts use placeholder economics (spec marks them Custom).' },
+      { id: 'timing', text: 'One-time avoided spend lands at month 12 (conservative timing).' },
+      { id: 'sustainable', text: 'Sustainable EBITDA uses the fully ramped year-1 run-rate (no agent growth).' }
+    ]
+  };
+});

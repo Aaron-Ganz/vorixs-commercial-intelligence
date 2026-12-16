@@ -1,0 +1,8 @@
+{
+  "name": "vorixs-commercial-intelligence",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vorixs economic impact and pricing calculator (internal + customer builds, shared engine)",
+  "scripts": { "test": "node test/engine.test.js", "build": "node build.js" },
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,73 @@
+/* Vorixs Commercial Intelligence — INTERNAL commercial engine.
+   Pricing floors, value capture, price ladder, discount approvals, commissions, margins.
+   Never shipped in the customer build. */
+(function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(require('./core.js')); else root.VXCommercial = f(root.VXCore); })(this, function (CORE) {
+  const { r2, num } = CORE;
+  const LADDER = [
+    { id: 'measured', label: 'Measured', tiers: ['measured'] },
+    { id: 'confirmed', label: '+ Customer-confirmed', tiers: ['measured', 'confirmed'] },
+    { id: 'published', label: '+ Published reference', tiers: ['measured', 'confirmed', 'published'] },
+    { id: 'illustrative', label: '+ Illustrative', tiers: ['measured', 'confirmed', 'published', 'illustrative'] }
+  ];
+
+  // Recurring value eligible for pricing: operating savings + contribution profit.
+  // Excludes risk-adjusted benefit, released (non-cash) capacity and one-time avoided spend.
+  function baseFor(result, tiers, cfg) {
+    let b = result.lines.filter(l => l.group !== 'Released capacity' && tiers.includes(l.conf)).reduce((s, l) => s + l.annual, 0);
+    if (cfg.oneTimeInBase && result.mig) b += result.mig.avoided / Math.max(1, num(cfg.oneTimeYears, 3));
+    return r2(b);
+  }
+
+  function price(result, deal, cfg) {
+    const tier = cfg.tiers.find(t => t.id === deal.tier) || cfg.tiers[0];
+    const floor = tier.floor === null ? num(deal.customFloor) : tier.floor;
+    const capture = num(deal.capture, cfg.defaultCapture);
+    const base = baseFor(result, cfg.pricingBaseTiers, cfg);
+    const suggested = r2(Math.max(floor, base * capture));
+    const ladder = LADDER.map(L => { const b = baseFor(result, L.tiers, cfg); return { id: L.id, label: L.label, base: b, fee: r2(Math.max(floor, b * capture)), floorBinds: b * capture <= floor }; });
+    const list = deal.listPrice === null || deal.listPrice === undefined || deal.listPrice === '' ? suggested : num(deal.listPrice);
+    const discount = num(deal.discount);
+    const final = r2(list * (1 - discount));
+    // Approval: highest band the discount falls into; below-floor always escalates
+    const bands = cfg.approvalBands.slice().sort((a, b) => a.upTo - b.upTo);
+    let band = bands.find(b => discount <= b.upTo + 1e-9) || bands[bands.length - 1];
+    const belowFloor = final < floor - 0.005;
+    const approver = belowFloor ? cfg.belowFloorApprover : (discount > 0 ? band.approver : null);
+    const needsApproval = belowFloor || discount > 0;
+    // Contract economics
+    const esc = num(deal.escalator, cfg.escalator);
+    const term = num(deal.term, cfg.termYears);
+    const support = num(deal.support);
+    const downstream = num(deal.downstream);
+    const deploy = num(deal.deploymentFee);
+    const acv = r2(final + support + downstream);
+    let tcv = 0; const billing = [];
+    for (let y = 1; y <= term; y++) { const fee = r2(final * Math.pow(1 + esc, y - 1)); const amt = r2(fee + support + downstream + (y === 1 ? deploy : 0)); billing.push({ year: y, fee, amount: amt }); tcv += amt; }
+    tcv = r2(tcv);
+    const delivery = r2(acv * num(deal.deliveryPct, cfg.deliveryPct));
+    const gm = acv ? r2((acv - delivery) / acv) : null;
+    const preset = cfg.commissionPresets.find(p => p.id === deal.commission) || cfg.commissionPresets[0];
+    const rate = num(deal.commissionRate, preset.rate);
+    const collected = num(deal.collectedToDate);
+    const commissionContracted = r2(tcv * rate);
+    const commissionCollected = r2(collected * rate);
+    const commissionAnnual = r2(acv * rate);
+    const customerValue = result.metrics.customerValue;
+    return {
+      tier, floor, capture, base, suggested, ladder, list, discount, final, belowFloor, approver, needsApproval,
+      acv, tcv, billing, delivery, gm, commission: { preset, rate, contracted: commissionContracted, collected: commissionCollected, annual: commissionAnnual, basis: cfg.commissionBasis },
+      netContribution: r2(acv - delivery - commissionAnnual),
+      valueCaptured: customerValue > 0 ? r2(final / customerValue) : null,
+      recon: [['Pricing base (' + cfg.pricingBaseTiers.join(' + ') + ' recurring value)', base], ['× value capture', capture], ['vs ' + tier.label + ' floor', floor], ['= suggested annual software fee', suggested], ['list price', list], ['− discount ' + Math.round(discount * 1000) / 10 + '%', -r2(list * discount)], ['= final annual software fee', final]]
+    };
+  }
+
+  function portfolioPrice(pf, cfg) {
+    return pf.cohorts.map(c => {
+      const tier = cfg.tiers.find(t => t.id === cfg.archetypeTier[c.archetype]);
+      return { id: c.id, label: c.label, tier: tier ? tier.label : '—', floor: tier ? tier.floor : null, fee: c.investment, below: tier && tier.floor !== null && c.investment < tier.floor, n: c.n, contract: r2(c.investment * c.n) };
+    });
+  }
+
+  return { price, portfolioPrice, LADDER, baseFor };
+});

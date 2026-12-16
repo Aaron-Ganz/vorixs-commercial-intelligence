@@ -1,0 +1,185 @@
+// Re-performs every worked example in the Vorixs spec + integrity rules. Run: node test/engine.test.js
+const assert = require('assert');
+const C = require('../src/engine/core.js');
+const K = require('../src/engine/commercial.js');
+const I = require('../src/data/internal.js');
+const D = require('../src/data/demos.js');
+const L = require('../src/data/library.js');
+let pass = 0, fail = 0;
+const near = (a, b, tol = 0.01) => Math.abs(a - b) <= tol;
+function t(name, fn) { try { fn(); pass++; console.log('  ok  ' + name); } catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + e.message); } }
+
+console.log('Spec worked examples');
+t('§12 risk: $10M × 5% × 25% → baseline $500K, benefit $125K', () => {
+  const r = C.risk({ impact: 10e6, prob: 0.05, reduction: 0.25, downtime: {} });
+  assert.strictEqual(r.baseline, 500000); assert.strictEqual(r.benefit, 125000); assert.strictEqual(r.residual, 375000); assert.strictEqual(r.single, 10e6);
+});
+t('§3 three-path: $3M / $4.5M / $3.6M → $900K avoided incremental', () => {
+  const e = D.threePathExample; const B = e.existing + e.altIncremental, Cc = e.existing + e.vxIncremental;
+  assert.strictEqual(B, 4.5e6); assert.strictEqual(Cc, 3.6e6); assert.strictEqual(B - Cc, 900000);
+});
+t('§7 agent growth table: 5 years, ≈$10.62M cumulative', () => {
+  const a = D.agentExample; const rows = C.agentCurve(a, a.fee, a.escalator, 5);
+  const exp = [[5000, 1.2e6, 550000, 650000], [7500, 1.8e6, 700000, 1.1e6], [11250, 2.7e6, 925000, 1.775e6], [16875, 4.05e6, 1262500, 2787500], [25313, 6075000, 1768750, 4306250]];
+  rows.forEach((r, i) => { assert.strictEqual(r.agents, exp[i][0]); assert.ok(near(r.alt, exp[i][1], 1), 'alt y' + r.year + ' ' + r.alt); assert.ok(near(r.vorixs, exp[i][2], 1), 'vx y' + r.year + ' ' + r.vorixs); assert.ok(near(r.net, exp[i][3], 1), 'net y' + r.year + ' ' + r.net); });
+  assert.ok(near(rows[4].cumNet, 10618750, 1), 'cum ' + rows[4].cumNet);
+});
+t('§7 negotiated enterprise cap limits alternative cost', () => {
+  const rows = C.agentCurve(Object.assign({}, D.agentExample, { basis: 'negotiated', cap: 2e6 }), 250000, 0, 5);
+  assert.strictEqual(rows[4].alt, 2e6); assert.ok(rows[4].alt < rows[4].perAgent);
+});
+t('§8 migration components: $2.95M scoped, 50% → $1.475M avoided', () => {
+  const m = C.migration({ method: 'components', items: C.defaultMigrationItems('base') });
+  assert.strictEqual(m.baseline, 2950000); assert.strictEqual(m.avoided, 1475000);
+});
+t('§7 migration: total-budget mode ignores components (never both)', () => {
+  const m = C.migration({ method: 'total', total: 1e6, totalAvoid: 0.5, totalKind: 'opex', items: C.defaultMigrationItems('base') });
+  assert.strictEqual(m.baseline, 1e6); assert.strictEqual(m.avoided, 500000);
+});
+t('§7 deferred expenditure is not counted as avoided', () => {
+  const m = C.migration({ method: 'components', items: [{ id: 'a', qty: 1, unitCost: 100000, avoid: 0.5, kind: 'deferred' }, { id: 'b', qty: 1, unitCost: 100000, avoid: 0.5, kind: 'capex' }] });
+  assert.strictEqual(m.avoided, 50000); assert.strictEqual(m.deferred, 50000); assert.strictEqual(m.avoidedCapex, 50000);
+});
+t('§9 admin activity: 10,000 × 20% × 30 min × $125 = $125K; 60% → $75K', () => {
+  const s = C.fromArchetype('ent-software'); s.secops.admin = { enabled: true, events: 10000, manualRate: 0.2, minutes: 30, hourly: 125, eliminated: 0.6, cashConfirmed: false };
+  const r = C.run(s); assert.strictEqual(r.sec.adminCost, 125000); assert.strictEqual(r.sec.adminReleased, 75000);
+  assert.strictEqual(r.sec.adminCash, 0, 'released capacity is not cash unless confirmed');
+  assert.ok(!r.lines.find(l => l.id === 'admin' && l.group === 'Operating savings'));
+});
+t('§15 Titan: ARR $2.5M, Vorixs $1M, delivery $500K, contribution $1M', () => {
+  const d = C.distribution(D.titan, 5).y1;
+  assert.strictEqual(d.adopting, 100); assert.strictEqual(d.arr, 2.5e6); assert.strictEqual(d.vx, 1e6); assert.strictEqual(d.delivery, 500000); assert.strictEqual(d.contribution, 1e6);
+});
+t('§15 Titan acquisition adds 200 addressable customers per year', () => {
+  const d = C.distribution(Object.assign({}, D.titan, { acqPerYear: 200 }), 3);
+  assert.strictEqual(d.rows[1].addressable, 600); assert.strictEqual(d.rows[1].adopting, 150);
+});
+t('§15 LLR commercialization: 1,000 / 150 / $3M / $1.125M / $600K / $1.275M', () => {
+  const llr = D.portfolios.find(p => p.id === 'llr');
+  const pf = C.portfolio({ caseId: 'base', cohorts: llr.cohorts, commercialization: llr.commercialization });
+  const y = pf.comm.y1; assert.strictEqual(y.addressable, 1000); assert.strictEqual(y.adopting, 150); assert.strictEqual(y.arr, 3e6); assert.strictEqual(y.vx, 1125000); assert.strictEqual(y.delivery, 600000); assert.strictEqual(y.contribution, 1275000);
+  assert.strictEqual(pf.totals.vxArr, 1125000);
+});
+t('§14 margin: $500K / $200M = 25 bp; 12x → $6M EV', () => {
+  const s = C.fromArchetype('ent-software'); s.customer.revenue = 200e6; s.finance.multiple = 12;
+  s.modules = { migration: false, compute: false, secops: false, risk: false, revenue: false }; s.agents.enabled = false;
+  s.investment.annualFee = 0; s.secops.fteAvoided = 0;
+  // Inject exactly $500K net recurring benefit via a confirmed tooling line
+  s.modules.secops = true; s.secops.fteAltRequired = 0; s.secops.tooling = [{ id: 'x', label: 'x', group: 'g', amount: 500000, status: 'avoid', avoid: 1, conf: 'confirmed' }];
+  const m = C.run(s).metrics; assert.strictEqual(m.ebitda, 500000); assert.strictEqual(m.marginBps, 25); assert.strictEqual(m.ev, 6e6);
+});
+t('§16 value allocation: $10M value, $1M investment → 90% retained', () => {
+  const s = C.fromArchetype('large-ent'); s.modules = { migration: false, compute: false, secops: true, risk: false, revenue: false }; s.agents.enabled = false;
+  s.secops.fteAltRequired = 0; s.secops.tooling = [{ id: 'x', label: 'x', group: 'g', amount: 10e6, status: 'avoid', avoid: 1, conf: 'confirmed' }]; s.investment.annualFee = 1e6;
+  const m = C.run(s).metrics; assert.strictEqual(m.customerValue, 10e6); assert.strictEqual(m.retainedShare, 0.9);
+});
+
+console.log('Integrity rules');
+t('Risk benefit never enters EBITDA, net benefit or pricing base', () => {
+  const s = C.fromArchetype('ent-software'); const a = C.run(s); s.modules.risk = true; const b = C.run(s);
+  assert.strictEqual(a.metrics.ebitda, b.metrics.ebitda); assert.strictEqual(a.metrics.annualNet, b.metrics.annualNet);
+  assert.ok(!b.lines.find(l => l.id === 'risk'));
+});
+t('One-time avoided spend is not recurring and not in EBITDA', () => {
+  const s = C.fromArchetype('ent-software'); const r = C.run(s);
+  assert.ok(r.metrics.oneTime > 0); assert.strictEqual(r.years.filter(y => y.oneTime > 0).length, 1);
+  const s2 = C.clone(s); s2.modules.migration = false; assert.strictEqual(C.run(s2).metrics.ebitda, r.metrics.ebitda);
+});
+t('Implementation deducted once (year 1 investment only)', () => {
+  const r = C.run(C.fromArchetype('ent-software'));
+  assert.ok(r.implementation > 0); assert.strictEqual(r.years[0].implementation, r.implementation); assert.strictEqual(r.years[1].implementation, 0);
+});
+t('Three-path B − C reconciles to annual net before contribution', () => {
+  ['growth-saas', 'ent-software', 'ai-native', 'large-ent'].forEach(k => {
+    const r = C.run(C.fromArchetype(k)); assert.ok(near(r.paths.savingsBvsC, r.metrics.annualNet - r.metrics.contribution), k + ' ' + r.paths.savingsBvsC + ' vs ' + r.metrics.annualNet);
+  });
+});
+t('Retired existing tooling reconciles in three-path', () => {
+  const s = C.fromArchetype('ent-software'); s.secops.tooling.push({ id: 'r', label: 'retire me', group: 'z', amount: 100000, status: 'retire', avoid: 0.5, conf: 'confirmed' });
+  const r = C.run(s); assert.ok(near(r.paths.savingsBvsC, r.metrics.annualNet - r.metrics.contribution)); assert.strictEqual(r.paths.retired, 50000);
+});
+t('Unvalidated and must-remain tooling produce no savings', () => {
+  const r = C.run(C.fromArchetype('ent-software')); r.sec.tooling.filter(x => x.status === 'remain' || x.status === 'unvalidated').forEach(x => assert.strictEqual(x.savings, 0));
+});
+t('FTE avoidance is capped at alternative requirement', () => {
+  const s = C.fromArchetype('growth-saas', 'upside'); assert.strictEqual(C.run(s).sec.avoidedFte, 0.5);
+});
+t('Overlap: FTE + confirmed admin hours raises a flag requiring explanation', () => {
+  const s = C.fromArchetype('ent-software'); s.secops.admin.enabled = true; s.secops.admin.cashConfirmed = true;
+  let r = C.run(s); const f = r.flags.find(x => x.id === 'ov-fte-hours'); assert.ok(f && !f.resolved);
+  s.overlapNotes['ov-fte-hours'] = 'Admin work is contractor time, separate from avoided hires'; r = C.run(s); assert.ok(r.flags.find(x => x.id === 'ov-fte-hours').resolved);
+});
+t('Overlap: agent identity + workload identity savings flagged', () => {
+  const s = C.fromArchetype('ent-software'); s.secops.tooling.push({ id: 'w', label: 'Workload identity', group: 'agent-identity', amount: 50000, status: 'avoid', avoid: 0.25, conf: 'illustrative' });
+  assert.ok(C.run(s).flags.find(x => x.id === 'ov-identity'));
+});
+t('Overlap: breach + separate downtime flagged', () => {
+  const s = C.fromArchetype('ent-software'); s.modules.risk = true; s.risk.downtime.enabled = true; s.risk.downtime.inImpact = false;
+  assert.ok(C.run(s).flags.find(x => x.id === 'ov-breach-downtime'));
+});
+t('Negative savings shown honestly (no floor at zero)', () => {
+  const s = C.fromArchetype('health-svcs'); const m = C.run(s).metrics; assert.ok(m.annualNet < 0, 'health-svcs base net ' + m.annualNet);
+});
+t('Missing inputs do not break the engine', () => {
+  const s = C.fromArchetype('ent-software'); s.customer.revenue = ''; s.compute.eligible = null; s.existingStack = null; s.agents.current = '';
+  const r = C.run(s); assert.strictEqual(r.metrics.marginBps, null); assert.strictEqual(r.paths.B.recurring, null); assert.ok(isFinite(r.metrics.annualNet));
+});
+t('Partial-year ramp: year-1 realization applied, year 2 full', () => {
+  const r = C.run(C.fromArchetype('ent-software')); assert.strictEqual(r.years[0].fte, r.sec.fteSavings * 0.5); assert.strictEqual(r.years[1].fte, r.sec.fteSavings);
+});
+t('Escalator compounds annually on the fee', () => {
+  const r = C.run(C.fromArchetype('ent-software')); assert.strictEqual(r.years[1].fee, 262500); assert.strictEqual(r.years[2].fee, 275625);
+});
+t('NPV at 12% matches manual discounting', () => {
+  const r = C.run(C.fromArchetype('ent-software')); const man = r.years.reduce((s, y) => s + y.net / Math.pow(1.12, y.year), 0); assert.ok(near(r.metrics.npv, man, 0.05));
+});
+t('Margin-mode distribution does not also deduct delivery cost', () => {
+  const d = C.distribution({ addressable: 100, adoption: 1, price: 1000, wholesale: 100, delivery: 500, marginMode: 'margin', margin: 0.7 }, 1).y1;
+  assert.strictEqual(d.delivery, 0); assert.strictEqual(d.contribution, 100 * (1000 * 0.7 - 100));
+});
+
+console.log('Commercial engine (internal)');
+const deal = (o = {}) => Object.assign({ tier: 'universal-ent', capture: 0.10, discount: 0, listPrice: null, term: 3, escalator: 0.05, commission: 'direct' }, o);
+t('Fee = greater of floor or validated value × capture (floor binds on illustrative-only value)', () => {
+  const r = C.run(C.fromArchetype('ent-software')); const p = K.price(r, deal(), I);
+  assert.strictEqual(p.base, 0); assert.strictEqual(p.suggested, 250000); assert.ok(p.ladder[3].base > 0);
+});
+t('Customer-confirmed value lifts the fee above the floor', () => {
+  const s = C.fromArchetype('ent-software'); s.secops.tooling = [{ id: 'x', label: 'x', group: 'g', amount: 4e6, status: 'avoid', avoid: 1, conf: 'confirmed' }];
+  const p = K.price(C.run(s), deal(), I); assert.strictEqual(p.base, 4e6); assert.strictEqual(p.suggested, 400000);
+});
+t('Pricing base excludes risk, released capacity and one-time savings', () => {
+  const s = C.fromArchetype('ent-software'); s.modules.risk = true; s.secops.admin.enabled = true; s.migration.conf = 'confirmed';
+  Object.keys(s.confOverrides).forEach(k => delete s.confOverrides[k]);
+  const r = C.run(s); const all = K.baseFor(r, ['measured', 'confirmed', 'published', 'illustrative'], I);
+  const exp = r.lines.filter(l => l.group !== 'Released capacity').reduce((a, l) => a + l.annual, 0); assert.ok(near(all, exp));
+});
+t('Price ladder is monotonic', () => {
+  const p = K.price(C.run(C.fromArchetype('ai-native')), deal(), I); for (let i = 1; i < 4; i++) assert.ok(p.ladder[i].fee >= p.ladder[i - 1].fee);
+});
+t('Approvals: 15% discount → CFO; below floor → CEO', () => {
+  const r = C.run(C.fromArchetype('ent-software'));
+  let p = K.price(r, deal({ listPrice: 400000, discount: 0.15 }), I); assert.strictEqual(p.approver, 'CFO'); assert.ok(!p.belowFloor);
+  p = K.price(r, deal({ discount: 0.05 }), I); assert.ok(p.belowFloor); assert.strictEqual(p.approver, 'CEO');
+});
+t('Approval bands are customizable', () => {
+  const cfg = Object.assign({}, I, { approvalBands: [{ upTo: 0.25, approver: 'VP Sales' }, { upTo: 1, approver: 'Board' }] });
+  const p = K.price(C.run(C.fromArchetype('ent-software')), deal({ listPrice: 500000, discount: 0.2 }), cfg); assert.strictEqual(p.approver, 'VP Sales');
+});
+t('TCV with 5% escalator over 3 years; commission contracted vs collected', () => {
+  const p = K.price(C.run(C.fromArchetype('ent-software')), deal({ collectedToDate: 250000 }), I);
+  assert.strictEqual(p.tcv, 250000 + 262500 + 275625); assert.strictEqual(p.commission.contracted, Math.round(p.tcv * 0.05 * 100) / 100); assert.strictEqual(p.commission.collected, 12500);
+});
+
+console.log('Portfolio');
+t('TA illustrative: 20 companies, EV = Σ EBITDA × multiple', () => {
+  const ta = D.portfolios.find(p => p.id === 'ta'); const pf = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization });
+  assert.strictEqual(pf.totals.companies, 20); assert.ok(near(pf.totals.ev, pf.totals.ebitda * 12, 1));
+});
+t('Non-participating cohort contributes nothing', () => {
+  const ta = C.clone(D.portfolios.find(p => p.id === 'ta')); ta.cohorts[0].participating = false;
+  const pf = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization }); assert.strictEqual(pf.totals.companies, 12); assert.strictEqual(pf.cohorts[0].ebitda, 0);
+});
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
