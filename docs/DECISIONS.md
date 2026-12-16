@@ -76,3 +76,10 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 24 | Fee rounding | Policy-computed fees (hybrid entry, lower policy, capture-based standard fee, ladder, reference price) round to the nearest $1,000. List overrides and negotiated discounts apply as entered. Setting: exact / $1,000 / $5,000. |
 | 25 | PE sponsor programs | Hybrid by default: each company pays a year-1 entry fee (lower-policy fee on its own modeled value, rounded), then its cohort fee from year 2. Toggle in Portfolio pricing. Steady-state EBITDA and EV use the cohort fee. |
 | 26 | Infrastructure figures | No real operator figures yet: samples stay illustrative and are labeled as such; revenue per MW uses CBRE H2 2025 ($195.94/kW/month). |
+
+## Flagged benchmarks (16 Dec 2026)
+
+- **AWS CloudHSM ($1.60/HSM-hour, Virginia):** not verified; AWS shows CloudHSM rates only in its pricing calculator. Illustrative until confirmed for the region.
+- **Microsoft Entra ID P2 ($10/user/month):** rests on Microsoft's July 2026 price list as reported by a third party; Microsoft's current US Entra page no longer shows P1/P2 prices. Confirm with a Microsoft quote before relying on it.
+
+Both are flagged in the Benchmark Library (banner + "Flagged" chip) and in exported summaries.
