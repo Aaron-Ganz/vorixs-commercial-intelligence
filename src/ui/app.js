@@ -4,7 +4,7 @@
 {
 const BUILD = '__BUILD__';
 const INTERNAL = BUILD === 'internal';
-const L = window.VXLib, C = window.VXCore, V = window.VXViz, D = window.VXDemos;
+const L = window.VXLib, C = window.VXCore, V = window.VXViz, D = window.VXDemos, M = window.VXModes;
 /*@internal*/const K = window.VXCommercial, CFG0 = window.VXInternal;/*@/internal*/
 const { money, pct, int, bps, esc, parseMoney } = V;
 const $ = id => document.getElementById(id);
@@ -17,12 +17,14 @@ const chip = c => `<span class="chip c-${esc(c)}">${esc(CONF[c] || c)}</span>`;
 const sgn = x => x < 0 ? ' neg' : '';
 
 /* ---------- State ---------- */
-function newEnt(id) { const d = D.enterprise.find(x => x.id === id) || D.enterprise[0]; const s = C.fromArchetype(d.archetype, 'base', { customer: clone(d.customer), finance: { multiple: 12 }, budgetDefault: 'planned' }); s.name = d.label; s.demo = d.id; return s; }
+function newEnt(id) { const d = D.enterprise.find(x => x.id === id) || D.enterprise[0]; const s = C.fromArchetype(d.archetype, 'base', { customer: clone(d.customer), finance: { multiple: 12 }, budgetDefault: 'planned' }); s.name = d.label; s.demo = d.id; withScope(s); return s; }
+// Deployment-scope detail (not billing units) and, in the customer build, the default proposal schedule
+function withScope(s) { const a = L.archetypes[s.archetype] || {}; s.scopeDetail = Object.assign({ devices: a.devices || null, apps: a.apps || null, networks: null }, s.scopeDetail || {}); /*@customer*/const pr = proposalFor('archetypes', s.archetype); if (pr && !s.investmentUnlocked) Object.assign(s.investment, pr);/*@/customer*/ return s; }
 function newPf(id) { const p = D.portfolios.find(x => x.id === id) || D.portfolios[0]; return { id: p.id, label: INTERNAL ? p.label : p.neutral, sponsor: INTERNAL ? p.sponsor : '', evBasis: 'runrate', scaleToRevenue: false, scaleElasticity: 0.7, multiple: 12, budgetDefault: 'planned', note: p.note, caseId: 'base', cohorts: clone(p.cohorts), commercialization: clone(p.commercialization), realizationY1: 0.5, escalator: 0.05, risk: { enabled: false, disclosed: false }, models: { sponsor: false, preferred: true, pooled: false, commercial: p.commercialization.companies > 0 } }; }
 /*@internal*/
 function newDeal(arch, cfg) { return { policy: cfg.pricingPolicy || 'hybrid', commissionBasis: '', refTier: cfg.archetypeTier[arch] || 'enterprise', refCapture: cfg.defaultCapture, tier: cfg.archetypeTier[arch] || 'enterprise', capture: cfg.defaultCapture, listPrice: null, discount: 0, escalator: cfg.escalator, term: cfg.termYears, support: 0, downstream: 0, deploymentFee: 0, deliveryPct: cfg.deliveryPct, commission: 'direct', commissionRate: null, collectedToDate: 0, sync: true, customFloor: 0, approval: { status: 'none', key: '' } }; }
 /*@/internal*/
-let S = { v: 2, mode: 'enterprise', view: 'overview', display: 'all', ent: newEnt('demo-ent'), pf: newPf('ta'), pres: 0 };
+let S = { v: 2, mode: 'enterprise', aud: 'enterprise', view: 'overview', display: 'all', ent: newEnt('demo-ent'), pf: newPf('ta'), inf: newInf('demo-campus'), ch: newCh('demo-titan'), pres: 0 };
 /*@internal*/S.cfg = clone(CFG0); S.deal = newDeal(S.ent.archetype, S.cfg);/*@/internal*/
 let R = null; // last calc
 let DB = null, USER = null, DL = null, ME = null;
@@ -42,6 +44,8 @@ function applyCase(s, c) {
 
 /* ---------- Calculation ---------- */
 function calc() {
+  if (S.mode === 'infra') return calcInfra();
+  if (S.mode === 'channel') return calcChannel();
   if (S.mode === 'enterprise') {
     const BASIS = { validated: ['measured'], confirmed: ['measured', 'confirmed'], all: null }[S.display] || null;
     const run = () => { const all = C.run(S.ent); const r = BASIS ? C.run(S.ent, { basis: BASIS }) : all; r.all = all; return r; };
@@ -110,44 +114,43 @@ function fld(label, path, o = {}) {
 const pan = (title, body, o = {}) => `<section class="pan"${o.id ? ` id="${o.id}"` : ''}>${o.lab ? `<span class="lab">${esc(o.lab)}</span>` : ''}${title ? `<h3>${esc(title)}</h3>` : ''}${o.sub ? `<p class="note" style="margin:0 0 10px">${esc(o.sub)}</p>` : ''}${body}</section>`;
 const acc = (title, body, open, extra = '') => `<details class="acc"${open ? ' open' : ''}><summary>${esc(title)}${extra}</summary>${body}</details>`;
 const recon = (rows, title = 'Reconciliation') => rows && rows.length ? `<details class="recon"><summary>${esc(title)}</summary><table>${rows.map(([l, v]) => `<tr><td>${esc(l)}</td><td>${typeof v === 'number' && Math.abs(v) >= 2 ? esc(money(v, { full: true })) : esc(v)}</td></tr>`).join('')}</table></details>` : '';
-const caseOf = () => S.mode === 'enterprise' ? S.ent.caseId : S.pf.caseId;
+const caseOf = () => S.mode === 'enterprise' ? S.ent.caseId : S.mode === 'pe' ? S.pf.caseId : S.mode === 'infra' ? S.inf.s.caseId : S.ch.c.caseId;
 
 /* ---------- Shell ---------- */
 function views() {
   const v = S.mode === 'enterprise'
-    ? [['overview', 'Overview'], ['discovery', 'Discovery'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['dist', 'Distribution'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
+    ? (audOf() === 'smb' ? [['overview', 'Overview'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']] : null) || [['overview', 'Overview'], ['discovery', 'Discovery'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['dist', 'Distribution'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
+    : S.mode === 'infra' ? [['overview', 'Overview'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
+    : S.mode === 'channel' ? [['overview', 'Overview'], ['impact', 'Partner Economics'], ['pricing', INTERNAL ? 'Vorixs Economics' : 'Commercial Structure'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
     : [['overview', 'Overview'], ['discovery', 'Discovery'], ['portfolio', 'Portfolio'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']];
   /*@internal*/v.push(['audit', 'Audit Log']);/*@/internal*/
   return v;
 }
 function renderCtx() {
-  const ent = S.mode === 'enterprise';
-  const who = ent ? (S.ent.customer.name || 'Untitled customer') : S.pf.label;
-  const sub = ent ? [S.ent.customer.industry, 'Enterprise'].filter(Boolean).join(' · ') : 'Private equity portfolio · ' + int(R.totals.companies) + ' participating companies';
+  const who = scenarioName(), A = AUD[audOf()];
+  const sub = S.mode === 'enterprise' ? [S.ent.customer.industry, A.name].filter(Boolean).join(' · ') : S.mode === 'pe' ? 'Private equity portfolio · ' + int(R.totals.companies) + ' participating companies' : S.mode === 'infra' ? [S.inf.customer.industry, A.name].filter(Boolean).join(' · ') : [PTYPE.find(x => x[0] === S.ch.c.partnerType)?.[1], A.name].filter(Boolean).join(' · ');
   $('ctx').innerHTML = `<div class="who"><b>${esc(who)}</b><span>${esc(sub)}</span></div>
-  <div class="acts">/*@internal*/<button class="btn" data-act="save">Save</button><button class="btn" data-act="open">Scenarios</button><button class="btn" data-act="dup">Duplicate</button>/*@/internal*/<button class="btn" data-act="reset">Reset</button><button class="btn pri" data-act="present">Present</button>${INTERNAL ? '<span class="badge int">Internal</span>' : '<span class="badge cus">Customer view</span>'}</div>
-  <div class="segs"><div class="seg" role="group" aria-label="Modeling mode">${[['enterprise', 'Enterprise'], ['pe', 'Private equity']].map(([k, l]) => `<button data-act="mode" data-v="${k}" aria-pressed="${S.mode === k}">${l}</button>`).join('')}<button disabled title="Next build" style="opacity:.45;cursor:default">Infrastructure</button><button disabled title="Next build" style="opacity:.45;cursor:default">Channel</button></div>
+  <div class="acts">/*@internal*/<button class="btn" data-act="save">Save</button><button class="btn" data-act="open">Scenarios</button><button class="btn" data-act="dup">Duplicate</button>/*@/internal*/<button class="btn" data-act="reset">Reset</button><button class="btn pri" data-act="present">Present</button>${INTERNAL ? '<button class="btn" data-act="preview" title="See exactly what the customer sees">Customer view</button><span class="badge int">Internal</span>' : '<button class="badge cus" data-act="about" title="What this analysis is and how to use it">Customer view · About</button>'}</div>
+  <div class="segs"><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="Scenario case">${CASES.map(([k, l]) => `<button data-act="case" data-v="${k}" aria-pressed="${caseOf() === k}">${l}</button>`).join('')}</div></div>`;
   $('nav').innerHTML = views().map(([k, l]) => `<button data-act="view" data-v="${k}"${S.view === k ? ' aria-current="page"' : ''}>${esc(l)}</button>`).join('');
 }
 function renderSum() {
-  let items;
-  if (S.mode === 'enterprise') { const m = R.metrics; items = [['Annual customer value', m.customerValue], ['Annual Vorixs investment', m.annualInvestment], ['Annual net customer value', m.annualNet], ['Three-year net financial value', m.threeYear]]; }
-  else { const t = R.totals; items = [['Net annual EBITDA improvement', t.ebitda], ['Potential enterprise value', t.ev], ['Annual Vorixs investment', t.fee], ['Participating companies', t.companies, 'int']]; }
-  clearTimeout(renderSum.t); renderSum.t = setTimeout(() => { const lv = $('live'); if (lv) lv.textContent = items.map(([l, v, f]) => l + ' ' + (f ? int(v) : money(v))).join('. '); }, 900);
-  $('sum').innerHTML = items.map(([l, v, f]) => `<div><span class="lab">${esc(l)}</span><b class="${f ? '' : sgn(v)}">${esc(f ? int(v) : money(v))}</b></div>`).join('');
+  const items = sumItems();
+  clearTimeout(renderSum.t); renderSum.t = setTimeout(() => { const lv = $('live'); if (lv) lv.textContent = items.map(([l, v, f]) => l + ' ' + (f === 'txt' ? v : f ? int(v) : money(v))).join('. '); }, 900);
+  $('sum').innerHTML = items.map(([l, v, f]) => `<div><span class="lab">${esc(l)}</span><b class="${f ? '' : sgn(v)}">${esc(f === 'txt' ? v : f ? int(v) : money(v))}</b></div>`).join('');
 }
 
 /* ---------- Views ---------- */
 const VIEWS = {};
 function evidencePanel() {
-  const e = S.ent; if (!e.evidence) e.evidence = {}; if (!e.budgeted) e.budgeted = {};
+  const e = S.ent; if (!e.evidence) e.evidence = {}; if (!e.budgeted) e.budgeted = {}; const evc = evControls('ent');
   const src = (R.all || R).allLines.filter(l => l.annual).map(l => ({ id: l.id, label: l.label, annual: l.annual, conf: l.conf, budgeted: l.budgeted, kind: l.group === 'Released capacity' ? 'Non-cash' : 'Recurring' }));
   if (R.mig && R.mig.avoided) src.push({ id: 'migration', label: 'Avoided one-time migration expenditure', annual: R.mig.avoided, conf: e.confOverrides.migration || R.mig.conf, kind: 'One-time' });
   src.forEach(l => { if (!e.evidence[l.id]) e.evidence[l.id] = { source: '', owner: '', date: '', note: '' }; });
   const confSel = l => INTERNAL ? `<select data-conf="${esc(l.id)}" aria-label="Confidence for ${esc(l.label)}" style="height:32px;font-size:13px">${Object.entries(CONF).map(([k, lb]) => `<option value="${k}"${l.conf === k ? ' selected' : ''}>${lb}</option>`).join('')}</select>` : chip(l.conf);
   const cell = (l, f, w) => INTERNAL ? `<input data-p="ent.evidence.${esc(l.id)}.${f}" data-t="text" data-label="Evidence ${f}: ${esc(l.label)}" value="${esc(e.evidence[l.id][f])}" aria-label="${f} for ${esc(l.label)}" style="text-align:left;min-width:${w}px">` : esc(e.evidence[l.id][f]);
-  return pan('Evidence behind each value line', `<div class="scroll"><table class="t"><thead><tr><th>Value line</th><th class="r">Annual / one-time</th><th>Confidence</th><th>In customer's plan?</th><th>Source / document</th><th>Owner</th><th>Verified</th></tr></thead><tbody>${src.map(l => `<tr><td>${esc(l.label)}<br><small style="color:var(--ink2)">${esc(l.kind)}</small></td><td class="r">${esc(money(l.annual))}</td><td>${confSel(l)}</td><td>${l.kind === 'Recurring' && l.id !== 'contribution' ? `<label class="tog"><input type="checkbox" data-p="ent.budgeted.${esc(l.id)}" data-t="chk" data-label="Budgeted: ${esc(l.label)}"${l.budgeted ? ' checked' : ''}> ${l.budgeted ? 'Budgeted' : 'Not in plan'}</label>` : '<span class="note">—</span>'}</td><td>${cell(l, 'source', 140)}</td><td>${cell(l, 'owner', 90)}</td><td>${cell(l, 'date', 90)}</td></tr>`).join('')}</tbody></table></div><p class="note">${INTERNAL ? '/*@internal*/Quotes price only measured and customer-confirmed recurring lines. Mark a line confirmed only when the customer has confirmed the savings, not just the input budget. Changes are logged./*@/internal*/' : 'Confidence shows what each figure rests on today; the 30-day evaluation upgrades lines to measured.'}</p>`, { lab: 'Confidence & evidence' });
+  return pan('Evidence behind each value line', evc + `<div class="scroll"><table class="t"><thead><tr><th>Value line</th><th class="r">Annual / one-time</th><th>Confidence</th><th>In customer's plan?</th><th>Source / document</th><th>Owner</th><th>Verified</th></tr></thead><tbody>${src.map(l => `<tr><td>${esc(l.label)}<br><small style="color:var(--ink2)">${esc(l.kind)}</small></td><td class="r">${esc(money(l.annual))}</td><td>${confSel(l)}</td><td>${l.kind === 'Recurring' && l.id !== 'contribution' ? `<label class="tog"><input type="checkbox" data-p="ent.budgeted.${esc(l.id)}" data-t="chk" data-label="Budgeted: ${esc(l.label)}"${l.budgeted ? ' checked' : ''}> ${l.budgeted ? 'Budgeted' : 'Not in plan'}</label>` : '<span class="note">—</span>'}</td><td>${cell(l, 'source', 140)}</td><td>${cell(l, 'owner', 90)}</td><td>${cell(l, 'date', 90)}</td></tr>`).join('')}</tbody></table></div><p class="note">${INTERNAL ? '/*@internal*/Quotes price only measured and customer-confirmed recurring lines. Mark a line confirmed only when the customer has confirmed the savings, not just the input budget. Changes are logged./*@/internal*/' : 'Confidence shows what each figure rests on today; the 30-day evaluation upgrades lines to measured.'}</p>`, { lab: 'Confidence & evidence' });
 }
 VIEWS.discovery = {
   left() {
@@ -181,6 +184,7 @@ const intro = () => `<div class="intro"><h1>The economics of secure scale.</h1><
 VIEWS.overview = {
   left() {
     if (S.mode === 'pe') return VIEWS.portfolio.left(true);
+    if (audOf() === 'smb') return smbLeft();
     const s = S.ent;
     const archOpts = Object.entries(L.archetypes).map(([k, a]) => [k, a.label]);
     return intro() + pan('Customer profile', fld('Customer name', 'ent.customer.name', { t: 'text', ph: 'Optional' }) + fld('Industry', 'ent.customer.industry', { t: 'text' }) +
@@ -198,7 +202,7 @@ VIEWS.overview = {
   right() {
     if (S.mode === 'pe') return VIEWS.portfolio.right(true);
     const m = R.metrics;
-    return heroNet() + kpis() + finRow() +
+    return heroFor() + (audOf() === 'smb' ? '' : kpis() + finRow()) +
       pan('Who keeps the value', allocation(), { lab: 'Customer value allocation' }) +
       pan('Three strategic paths', threePaths(), { lab: 'Annual recurring expenditure', sub: 'Savings are avoided incremental expenditure versus the alternative architecture, not a cut to the existing security budget.' }) +
       tcoPanel() + pan('The economics of securing AI at scale', `<div class="chart" id="ch-agents"></div>${agentNote()}`, { lab: 'Agent growth · ' + (L.agentGrowthScenarios.find(g => g.rate === S.ent.agents.growth) || { label: pct(S.ent.agents.growth) + ' growth' }).label }) +
@@ -238,7 +242,8 @@ function kpis() {
 function finRow() {
   const m = R.metrics;
   const pb = x => x ? x + ' months' : 'Not reached';
-  const k = [['EBITDA vs plan · drives EV', money(m.ebitda)], ['Avoided future spend · not in EV', money(m.avoidedFuture)], ['Total vs alternative', money(m.ebitdaVsAlt)], ['Margin improvement vs plan', bps(m.marginBps)], ['Potential EV impact', S.ent.finance.multiple ? money(m.ev) + ' at ' + S.ent.finance.multiple + 'x' : '—'], ['Payback · recurring only', pb(m.paybackRecurring)], ['Payback · incl. one-time', pb(m.paybackMonths)], ['NPV at ' + pct(S.ent.finance.discountRate), money(m.npv)], ['Three-year ROI · recurring', m.roi3Recurring === null ? '—' : (m.roi3Recurring * 100).toFixed(0) + '%'], ['Three-year ROI · incl. one-time', m.roi3 === null ? '—' : (m.roi3 * 100).toFixed(0) + '%'], ['Three-year value · recurring', money(m.threeYearRecurring)]];
+  const ev = evShow(), pend = INTERNAL && !evConfirmed() ? ' (customer sees: pending)' : '';
+  const k = [['EBITDA vs plan · drives EV' + pend, ev ? money(m.ebitda) : EV_PENDING], ['Avoided future spend · not in EV', money(m.avoidedFuture)], ['Total vs alternative', money(m.ebitdaVsAlt)], ['Margin improvement vs plan', ev ? bps(m.marginBps) : 'Pending'], ['Potential EV impact' + pend, !ev ? 'Pending' : S.ent.finance.multiple ? money(m.ev) + ' at ' + S.ent.finance.multiple + 'x' : '—'], ['Payback · recurring only', pb(m.paybackRecurring)], ['Payback · incl. one-time', pb(m.paybackMonths)], ['NPV at ' + pct(S.ent.finance.discountRate), money(m.npv)], ['Three-year ROI · recurring', m.roi3Recurring === null ? '—' : (m.roi3Recurring * 100).toFixed(0) + '%'], ['Three-year ROI · incl. one-time', m.roi3 === null ? '—' : (m.roi3 * 100).toFixed(0) + '%'], ['Three-year value · recurring', money(m.threeYearRecurring)]];
   return `<div class="pan" style="margin-top:16px;padding:12px 18px"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px">${k.map(([l, v]) => `<div><span class="lab" style="margin:0">${esc(l)}</span><b class="num" style="font-size:17px">${esc(v)}</b></div>`).join('')}</div><p class="note">EBITDA vs plan counts only savings on spend the customer has budgeted or planned (set per line in Economic Impact → Evidence). Savings on alternative spend that is not in plan are shown as avoided future spend and are never multiplied into enterprise value.</p>${recon(R.recon.ebitda, 'How EBITDA and enterprise value reconcile')}</div>`;
 }
 function allocation() {
@@ -351,7 +356,7 @@ VIEWS.impact = {
     const rev = s.revenue;
     const revBody = fld('Include revenue module', 'ent.modules.revenue', { t: 'chk' }) + fld('Addressable existing customers', 'ent.revenue.addressable', { t: 'int' }) + fld('Adoption', 'ent.revenue.adoption', { t: 'pct' }) + fld('Annual premium security price', 'ent.revenue.price') + fld('Wholesale Vorixs fee per customer', 'ent.revenue.wholesale') +
       fld('Cost method', 'ent.revenue.marginMode', { t: 'sel', re: 1, opts: [['explicit', 'Explicit delivery cost'], ['margin', 'Contribution margin %']] }) + (rev.marginMode === 'margin' ? fld('Contribution margin before Vorixs fee', 'ent.revenue.margin', { t: 'pct' }) : fld('Delivery cost per adopting customer', 'ent.revenue.delivery'));
-    const finBody = fld('Year-1 benefit realization', 'ent.realizationY1', { t: 'pct', hint: 'Deployment ramp; 100% from year 2' }) + fld('Discount rate', 'ent.finance.discountRate', { t: 'pct' }) + fld('Valuation multiple', 'ent.finance.multiple', { t: 'sel', num: 1, opts: [[8, '8x'], [10, '10x'], [12, '12x'], [14, '14x'], [16, '16x'], [20, '20x']], hint: 'Chosen separately from the case' }) + fld('Which alternative spend is in the customer\'s plan?', 'ent.budgetDefault', { t: 'sel', opts: [['planned', 'Planned and existing items'], ['none', 'Existing spend only'], ['all', 'All alternative spend']], hint: 'Only budgeted spend drives EBITDA and EV' }) + fld('Modeling horizon', 'ent.finance.years', { t: 'sel', num: 1, opts: [[3, '3 years'], [5, '5 years']] });
+    const finBody = fld('Year-1 benefit realization', 'ent.realizationY1', { t: 'pct', hint: 'Deployment ramp; 100% from year 2' }) + fld('Discount rate', 'ent.finance.discountRate', { t: 'pct' }) + fld('Valuation multiple', 'ent.finance.multiple', { t: 'sel', num: 1, opts: [[8, '8x'], [10, '10x'], [12, '12x'], [14, '14x'], [16, '16x'], [20, '20x']], hint: 'Chosen separately from the case' }) + fld('Which alternative spend is in the customer\'s plan?', 'ent.budgetDefault', { t: 'sel', opts: [['planned', 'Planned and existing items'], ['none', 'Existing spend only'], ['all', 'All alternative spend']], hint: 'Only budgeted spend drives EBITDA and EV' }) + evControls('pf') + fld('Modeling horizon', 'ent.finance.years', { t: 'sel', num: 1, opts: [[3, '3 years'], [5, '5 years']] });
     return pan('Value modules', acc('A · Infrastructure & post-quantum migration', migBody, true) + acc('B · Compute & performance', cmpBody) + acc('C · Security operations', secBody) + acc('Agent growth & alternative pricing', agBody) + acc('D · Risk-adjusted exposure', rkBody) + acc('E · Revenue expansion', revBody) + acc('Timing & valuation', finBody), { lab: 'Assumptions · ' + s.caseId + ' case', sub: 'Every assumption is editable. Switching case resets case-driven assumptions.' });
   },
   right() {
@@ -451,10 +456,11 @@ VIEWS.portfolio = {
   },
   right(compact) {
     const t = R.totals, mc = C.num(S.pf.multiple, 12);
-    const k = [['Net annual EBITDA improvement vs plan', t.ebitda], ['EBITDA margin improvement', t.marginBps, 'bps'], ['Potential enterprise value creation', t.ev], ['Participating companies', t.companies, 'int'], ['Total annual gross operating savings', t.gross], ['Total one-time avoided expenditure', t.oneTime], ['Incremental customer-facing ARR', t.arr], ['Incremental contribution profit', t.contribution], ['Total annual Vorixs investment', t.fee], ['Three-year net financial value', t.three], ['Five-year net financial value', t.five], ['Avoided future spend (not in EV)', t.avoidedFuture]].concat(S.pf.risk && S.pf.risk.enabled && (INTERNAL || S.pf.risk.disclosed) ? [['Risk-adjusted exposure reduction', t.risk]] : []);
-    const tiles = `<div class="kpis">${k.map(([l, v, f], i) => `<div><span class="lab">${esc(l)}</span><b class="${f ? '' : i < 3 && v > 0 ? 'pos' : sgn(v)}">${esc(f === 'int' ? int(v) : f === 'bps' ? bps(v) : money(v))}</b>${i === 11 ? '<small>Separate; not in EBITDA</small>' : i === 9 ? `<small>Recurring only: ${esc(money(R.cohorts.reduce((a2, c) => a2 + c.recurring3, 0) + 0))}</small>` : ''}</div>`).join('')}</div>`;
+    const evs = evShow(), pnd = INTERNAL && !evConfirmed() ? ' · customer sees: pending' : '';
+    const k = [[evs ? 'Net annual EBITDA improvement vs plan' + pnd : 'Net annual benefit vs alternative', evs ? t.ebitda : t.netVsAlt], ['EBITDA margin improvement', evs ? t.marginBps : null, 'bps'], ['Potential enterprise value creation' + pnd, evs ? t.ev : null], ['Participating companies', t.companies, 'int'], ['Total annual gross operating savings', t.gross], ['Total one-time avoided expenditure', t.oneTime], ['Incremental customer-facing ARR', t.arr], ['Incremental contribution profit', t.contribution], ['Total annual Vorixs investment', t.fee], ['Three-year net financial value', t.three], ['Five-year net financial value', t.five], ['Avoided future spend (not in EV)', t.avoidedFuture]].concat(S.pf.risk && S.pf.risk.enabled && (INTERNAL || S.pf.risk.disclosed) ? [['Risk-adjusted exposure reduction', t.risk]] : []);
+    const tiles = `<div class="kpis">${k.map(([l, v, f], i) => `<div><span class="lab">${esc(l)}</span><b class="${f ? '' : i < 3 && v > 0 ? 'pos' : sgn(v)}">${v === null ? 'Pending' : esc(f === 'int' ? int(v) : f === 'bps' ? bps(v) : money(v))}</b>${i === 11 ? '<small>Separate; not in EBITDA</small>' : i === 9 ? `<small>Recurring only: ${esc(money(R.cohorts.reduce((a2, c) => a2 + c.recurring3, 0) + 0))}</small>` : ''}</div>`).join('')}</div>`;
     const evb = { y3: 'year-3', y5: 'year-5' }[S.pf.evBasis] || 'run-rate';
-    const hero = `<section class="hero" style="margin-bottom:16px"><span class="lab">Potential enterprise value creation · ${esc(S.pf.sponsor || 'portfolio')}</span><div class="big${sgn(t.ev)}">${esc(money(t.ev))}</div><p>${esc(money(t.ebitda))} net annual EBITDA vs plan (${evb}), plus ${esc(money(t.avoidedFuture))} of avoided future spend that is not capitalized, across ${esc(int(t.companies))} participating companies · ${esc(bps(t.marginBps))} on ${esc(money(t.revenue))} combined revenue.</p></section>`;
+    const hero = !evs ? `<section class="hero" style="margin-bottom:16px"><span class="lab">Net annual benefit vs alternative architecture · ${esc(S.pf.sponsor || 'portfolio')}</span><div class="big${sgn(t.netVsAlt)}">${esc(money(t.netVsAlt))}</div><p>${esc(`Across ${int(t.companies)} participating companies, plus ${money(t.avoidedFuture)} of avoided future spend. EBITDA against plan and enterprise value show once the sponsor confirms which spend is budgeted.`)}</p></section>` : `<section class="hero" style="margin-bottom:16px"><span class="lab">Potential enterprise value creation · ${esc(S.pf.sponsor || 'portfolio')}</span><div class="big${sgn(t.ev)}">${esc(money(t.ev))}</div><p>${esc(money(t.ebitda))} net annual EBITDA vs plan (${evb}), plus ${esc(money(t.avoidedFuture))} of avoided future spend that is not capitalized, across ${esc(int(t.companies))} participating companies · ${esc(bps(t.marginBps))} on ${esc(money(t.revenue))} combined revenue.</p></section>`;
     const coh = pan('Portfolio company contribution', `<div class="scroll"><table class="t"><thead><tr><th>Cohort</th><th class="r">Cos.</th><th class="r">Savings / co.</th><th class="r">Fee / co.</th><th class="r">Break-even fee</th><th class="r">EBITDA / co.</th><th class="r">Cohort EBITDA</th><th class="r">Cohort EV</th></tr></thead><tbody>${R.cohorts.map(c => `<tr><td>${esc(c.label)}${c.revenuePerCo && Math.abs(c.scaledRatio - 1) > 0.5 && !S.pf.scaleToRevenue ? '<br><small class="neg">Revenue differs from archetype; economics not scaled</small>' : ''}</td><td class="r">${esc(int(c.n))}</td><td class="r">${esc(money(c.perCo.annualGross))}</td><td class="r">${esc(money(c.perCo.annualInvestment))}</td><td class="r">${esc(money(c.perCo.customerValue))}</td><td class="r${sgn(c.perCo.ebitda)}">${esc(money(c.perCo.ebitda))}</td><td class="r${sgn(c.ebitda)}">${esc(money(c.ebitda))}</td><td class="r${sgn(c.ev)}">${esc(money(c.ev))}</td></tr>`).join('')}${R.comm ? `<tr><td>Portfolio commercialization</td><td class="r">${esc(int(R.totals.downstreamPartners))}</td><td class="r" colspan="4">ARR ${esc(money(R.comm.y1.arr))} · Vorixs ${esc(money(R.comm.y1.vx))}</td><td class="r">${esc(money(t.contribution))}</td><td class="r">${esc(money(t.contribution * mc))}</td></tr>` : ''}<tr class="tot"><td>Total</td><td class="r">${esc(int(t.companies))}</td><td class="r" colspan="4"></td><td class="r${sgn(t.ebitda)}">${esc(money(t.ebitda))}</td><td class="r${sgn(t.ev)}">${esc(money(t.ev))}</td></tr></tbody></table></div><div style="margin-top:12px">${V.hbars(R.cohorts.filter(c => c.n).map(c => ({ label: c.label, note: c.n + ' companies', value: c.ebitda })).concat(R.comm ? [{ label: 'Commercialization', note: 'contribution', value: t.contribution, color: '#344BD0' }] : []))}</div><p class="note">Break-even fee: the per-company annual fee at which that cohort's EBITDA impact is zero.</p>` + recon(R.recon), { lab: 'Which cohorts create the value' });
     const fr = [0.25, 0.5, 0.75, 1], ms = [8, 12, 16], intE = t.ebitda - t.contribution;
     const grid = pan('Sensitivity: participation × multiple', `<div class="scroll"><table class="t"><thead><tr><th>Participation</th>${ms.map(m => `<th class="r">${m}x</th>`).join('')}</tr></thead><tbody>${fr.map(f => `<tr><td>${pct(f)} of participating</td>${ms.map(m => { const v = (intE * f + Math.min(t.contribution, t.contribution)) * m; return `<td class="r${sgn(v)}">${esc(money(v))}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div><p class="note">Potential EV if a share of the participating companies deploy, at each multiple. Commercialization held constant.</p>`, { lab: 'What moves the answer' });
@@ -516,6 +522,7 @@ VIEWS.pricing = {
         <p class="lab" style="margin:14px 0 6px">Billing schedule</p><table class="t"><tbody>${p.billing.map(b => `<tr><td>Year ${b.year}</td><td class="r">${esc(money(b.amount, { full: true }))}</td></tr>`).join('')}</tbody></table>`, { lab: 'Internal economics' }) + custBlock + reviewPanel();
     /*@/internal*/
     /*@customer*/
+    return investPage();
     return custBlock + pan('Fee by year', `<table class="t"><tbody>${R.years.map(y => `<tr><td>Year ${y.year}</td><td class="r">${esc(money(y.investment, { full: true }))}</td></tr>`).join('')}</tbody></table><p class="note">Year 1 includes implementation. Predictable annual fees under standardized licensing.</p>`);
     /*@/customer*/
   },
@@ -530,6 +537,7 @@ function approvalBlock(a, extra) {
 }
 function settingsPanel() { return ''; }
 function policyCompare() {
+  if (S.mode !== 'enterprise') return '';
   const POL = { hybrid: 'Hybrid', floors: 'Keep floors', lower: 'Lower floors' };
   const rows = K.comparePolicies(R.all, S.deal, S.cfg).map(({ policy, p }) => {
     const sc = clone(S.ent); Object.assign(sc.investment, { annualFee: p.year1Fee, stepUpFee: p.entryFee !== null ? p.final : null, stepUpYear: p.stepUpYear, escalator: p.esc });
@@ -540,6 +548,7 @@ function policyCompare() {
   return pan('Compare pricing policies on this deal', `<div class="scroll"><table class="t"><thead><tr><th></th>${rows.map(r => `<th class="r">${POL[r.policy]}${r.policy === S.deal.policy ? ' · selected' : ''}</th>`).join('')}</tr></thead><tbody>${rowsDef.map(([l, f]) => `<tr><td>${l}</td>${rows.map(r => cell(r, f(r))).join('')}</tr>`).join('')}</tbody></table></div><p class="note">Before any discount. Switch the policy in Deal terms; the default is set in Pricing settings.</p>`, { lab: 'Pricing policy' });
 }
 function entitlementCompare() {
+  if (S.mode !== 'enterprise') return '';
   const e = S.cfg.entitlementTest || (S.cfg.entitlementTest = { included: Math.round(C.num(S.ent.agents.current)), overage: 60 });
   const run = inc => { const sc = clone(S.ent); sc.investment.agentsIncluded = inc; sc.investment.overage = e.overage; const r = C.run(sc); return { y5: r.years.slice(0, 5), m: r.metrics }; };
   const U = run(null), M = run(C.num(e.included));
@@ -566,10 +575,12 @@ function reviewPanel() {
 // Commercial summary — customer-safe in both builds
 VIEWS.summary = {
   left: null,
-  right() { return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn pri" data-act="dl-html">Download summary</button><button class="btn" data-act="dl-csv">Download model (CSV)</button><button class="btn" data-act="copy-sum">Copy summary text</button></div><div id="sumdoc" style="max-width:920px">${summaryDoc()}</div>`; },
+  right() { return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn pri" data-act="dl-deck">Download proposal</button><button class="btn" data-act="print-deck">Print proposal / PDF</button><button class="btn" data-act="dl-html">Download summary</button><button class="btn" data-act="dl-csv">Download model (CSV)</button><button class="btn" data-act="copy-sum">Copy summary text</button></div><div id="sumdoc" style="max-width:920px">${summaryDoc()}</div>`; },
   draw() {}
 };
 function validationObjectives() {
+  if (S.mode === 'infra') return ['Measure cryptographic overhead on a representative operator-controlled workload (method A or C).', 'Confirm which capacity is operator-attributable and the share that can be resold.', 'Validate tenant demand and pricing for a post-quantum security offering with two or three tenants.', 'Confirm security infrastructure and staffing the alternative architecture would add.'];
+  if (S.mode === 'channel') return ['Launch with a pilot cohort of customers and confirm adoption and pricing.', 'Validate delivery cost per customer and the integration effort.', 'Confirm the commercial structure (wholesale, revenue share or minimum) against pilot results.'];
   const out = [];
   if (S.mode === 'pe') return ['Confirm per-company agent populations, compute spend and planned security hiring for participating companies.', 'Validate avoidable tooling and migration components at up to three selected portfolio companies.', 'Confirm licensing scope, activation process and pooled versus individual contracting.'];
   const s = S.ent, m = R.metrics;
@@ -581,9 +592,9 @@ function validationObjectives() {
   if (s.modules.revenue) out.push('Confirm commercialization feasibility, pricing and adoption with the customer’s product and channel teams.');
   return out;
 }
-const isDraft = () => { /*@internal*/ const a = S.mode === 'enterprise' ? S.deal.approval : (S.pf.approval || {}); if (a.status && a.status !== 'none' && a.status !== 'approved') return true; /*@/internal*/ return false; };
-const riskShown = () => S.mode === 'enterprise' ? !!(S.ent.modules.risk && S.ent.risk.disclosed) : !!(S.pf.risk && S.pf.risk.enabled && S.pf.risk.disclosed);
-const custAdjusted = () => !INTERNAL && S.mode === 'enterprise' && !!S.ent.investmentUnlocked;
+const isDraft = () => { /*@customer*/if (SHOWN_DRAFT) return true;/*@/customer*/ /*@internal*/ const a = S.mode === 'pe' ? (S.pf.approval || {}) : (S.deal.approval || {}); if (a.status && a.status !== 'none' && a.status !== 'approved') return true; /*@/internal*/ return false; };
+const riskShown = () => S.mode === 'enterprise' ? !!(S.ent.modules.risk && S.ent.risk.disclosed) : S.mode === 'pe' ? !!(S.pf.risk && S.pf.risk.enabled && S.pf.risk.disclosed) : false;
+const custAdjusted = () => !INTERNAL && ((S.mode === 'enterprise' && !!S.ent.investmentUnlocked) || (S.mode === 'infra' && !!S.inf.unlocked) || (S.mode === 'channel' && !!S.ch.unlocked));
 function agentSource() {
   const a = S.ent.agents, ref = L.vendorRefs.find(v => v.id === a.priceRef);
   const base = ref && Math.abs(C.num(a.price) - ref.annual) < 0.005 ? `${ref.vendor} ${ref.product} list price, ${money(ref.price, { full: true })}/${ref.unit} (${ref.verified ? 'verified ' + ref.verified : 'pending verification'})` : `Customer-provided alternative price, ${money(a.price, { full: true })} per agent per year`;
@@ -597,11 +608,16 @@ function scopeRows() {
   return [['License', sc.label || 'Proposed Vorixs license'], ['Coverage', cov], ['Annual investment', (inv.stepUpFee !== null && inv.stepUpFee !== undefined ? `${money(R.years[0].fee, { full: true })} in year 1, ${money(inv.stepUpFee, { full: true })} from year ${inv.stepUpYear || 2} after the evaluation validates the value` : money(R.metrics.annualInvestment, { full: true })) + (C.num(inv.escalator) ? ` (escalates ${pct(inv.escalator, 1)} a year)` : ' (flat)')], ['Implementation', `${int(inv.implHours)} customer engineering hours` + (C.num(inv.deploymentFee) ? ` + ${money(inv.deploymentFee, { full: true })} deployment fee` : '')]];
 }
 function summaryDoc() {
-  const pe = S.mode === 'pe';
+  const pe = S.mode === 'pe', nm = S.mode === 'infra' || S.mode === 'channel';
   const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  const name = pe ? S.pf.sponsor : (S.ent.customer.name || 'Prepared for discussion');
+  const name = nm ? scenarioName() : pe ? S.pf.sponsor : (S.ent.customer.name || 'Prepared for discussion');
   let figs, exec, scope, assumptions, drivers, extra = '';
-  if (pe) {
+  if (nm) {
+    const P2 = modeSummaryParts(); figs = P2.figs; exec = P2.text; assumptions = P2.assumptions;
+    scope = S.mode === 'infra' ? `${S.inf.s.itLoadMW} MW of IT load; ${pct(R.metrics.effectiveShare)} operator-attributable` : `${int(S.ch.c.addressable)} addressable customers; ${channelTermsTable()[0][1]}`;
+    drivers = S.mode === 'infra' ? R.lines.filter(l => l.annual).map(l => [l.label + ' · ' + CONF[l.conf], l.annual]).concat([['Annual Vorixs investment', -R.metrics.annualInvestment], ['Net annual value', R.metrics.annualNet]]) : [['Partner ARR · year 3', R.metrics.arrY3], ['Vorixs fees · year 3', -R.metrics.vorixsY3], ['Delivery cost · year 3', -C.r2(R.rows[2].delivery)], ['Partner contribution · year 3', R.metrics.contributionY3]];
+    extra = `<h4>${S.mode === 'infra' ? 'Licensing scope' : 'Commercial structure'}</h4><table class="t"><tbody>${(S.mode === 'infra' ? scopeTable() : channelTermsTable()).map(([l, v]) => `<tr><td>${esc(l)}</td><td class="r">${esc(v)}</td></tr>`).join('')}</tbody></table><h4>Method</h4><ul>${methodNotes().map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  } else if (pe) {
     const t = R.totals, mult = [...new Set(R.cohorts.filter(c => c.n).map(c => c.multiple + 'x'))].join(' / ');
     figs = [['Potential net annual EBITDA improvement vs plan', t.ebitda], ['Potential enterprise value creation', t.ev], ['Additional avoided future spend (not capitalized)', t.avoidedFuture], ['Annual gross operating savings', t.gross], ['One-time avoided expenditure (not in EBITDA)', t.oneTime], ['Incremental contribution profit', t.contribution], ['Proposed annual Vorixs investment', t.fee], ['Three-year net financial impact', t.three]];
     exec = `Across ${int(t.companies)} participating portfolio companies, embedding Vorixs is modeled to add ${money(t.ebitda)} of net annual EBITDA against plan, plus ${money(t.avoidedFuture)} of avoided future security spend that is not capitalized (${bps(t.marginBps)} on ${money(t.revenue)} combined revenue), or ${money(t.ev)} of potential enterprise value at ${mult || '—'} multiples. One-time avoided spend of ${money(t.oneTime)} is shown separately and is not capitalized.`;
@@ -622,12 +638,14 @@ function summaryDoc() {
     extra = `<h4>Licensing scope</h4><table class="t"><tbody>${scopeRows().map(([l, v]) => `<tr><td>${esc(l)}</td><td class="r">${esc(v)}</td></tr>`).join('')}</tbody></table>
       <h4>Alternative architecture comparison (annual, incremental)</h4><table class="t"><tbody><tr><td>Alternative architecture</td><td class="r">${esc(money(R.paths.B.incremental, { full: true }))}</td></tr><tr><td>Embed Vorixs (incl. Vorixs investment)</td><td class="r">${esc(money(R.paths.C.incremental, { full: true }))}</td></tr><tr class="tot"><td>Net avoided incremental expenditure (after Vorixs)</td><td class="r">${esc(money(R.paths.savingsBvsC, { full: true }))}</td></tr></tbody></table>`;
   }
-  if (riskShown()) figs.push([pe ? 'Risk-adjusted exposure reduction (separate, not in totals)' : 'Modeled reduction in expected annual loss (separate, not in totals)', pe ? R.totals.risk : R.risk.benefit]);
+  if (!evShow()) { figs = figs.map(([l, v]) => /vs plan|enterprise value/i.test(l) ? [l, EV_PENDING] : [l, v]); if (pe) exec = `Across ${int(R.totals.companies)} participating portfolio companies, embedding Vorixs is modeled to deliver ${money(R.totals.netVsAlt)} a year of net benefit against the alternative security architecture, plus ${money(R.totals.avoidedFuture)} of avoided future spend. EBITDA against plan and enterprise value will be shown once the sponsor confirms which spend is budgeted.`; }
+  if (!nm && riskShown()) figs.push([pe ? 'Risk-adjusted exposure reduction (separate, not in totals)' : 'Modeled reduction in expected annual loss (separate, not in totals)', pe ? R.totals.risk : R.risk.benefit]);
   const basisNote = S.mode === 'enterprise' && S.display !== 'all' ? ' Shown on a ' + (S.display === 'validated' ? 'validated-only' : 'validated plus customer-confirmed') + ' basis.' : '';
   const sources = [];
-  if (!pe && S.ent.agents.enabled) sources.push(['Alternative agent security price', agentSource()]);
+  if (nm) sources.push(S.mode === 'infra' ? [L.marketRefs[0].label, L.marketRefs[0].url] : [L.marketRefs[2].label, 'Vorixs specification §15']);
+  if (!pe && !nm && S.ent.agents.enabled) sources.push(['Alternative agent security price', agentSource()]);
   if (riskShown()) sources.push(['IBM Cost of a Data Breach Report 2025', L.breachRefs[0].url]);
-  if (!pe && S.ent.modules.compute) sources.push(['Meta Engineering, post-quantum readiness (May 2024), context only', L.techRefs[0].url]);
+  if (!pe && !nm && S.ent.modules.compute) sources.push(['Meta Engineering, post-quantum readiness (May 2024), context only', L.techRefs[0].url]);
   sources.push(['Vorixs performance and deployment figures', 'company-provided, subject to validation']);
   const banner = isDraft() ? '<p class="draft">DRAFT · pricing pending internal approval · not for distribution</p>' : custAdjusted() ? '<p class="draft">Investment figures adjusted by the viewer; not a Vorixs proposal</p>' : '';
   return `<style>.doc{background:#fff;border:1px solid var(--line)}.doc .hdr-in{min-height:64px;padding:16px 28px}.doc .pg{padding:22px 28px}.doc h2{font-size:28px;margin:0 0 6px}.doc h4{font:600 11px/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin:18px 0 6px}.doc p{margin:6px 0}.doc .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));border-top:2px solid var(--ink)}.doc .figs div{padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}.doc .figs b{display:block;font:600 22px/1.2 var(--sans);font-variant-numeric:tabular-nums}.doc .pb{border-top:1px dashed var(--line)}.doc .draft{background:var(--riskbg);color:var(--risk);font:700 12px/1.3 var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:8px 12px;border-left:3px solid var(--risk);margin:0 0 12px}.doc table.t td{padding:5px 8px}</style>
@@ -637,8 +655,8 @@ function summaryDoc() {
   <h4>Headline figures</h4><div class="figs">${figs.map(([l, v]) => `<div><span class="lab">${esc(l)}</span><b class="${typeof v === 'number' ? sgn(v) : ''}">${esc(typeof v === 'number' ? money(v) : v)}</b></div>`).join('')}</div>
   <h4>Major economic value drivers</h4><table class="t"><tbody>${drivers.map(([l, v], i) => `<tr${i === drivers.length - 1 ? ' class="tot"' : ''}><td>${esc(l)}</td><td class="r${sgn(v)}">${esc(money(v, { full: true }))}</td></tr>`).join('')}</tbody></table>${extra}</div>
   <div class="pg pb"><h4>Material assumptions</h4><table class="t"><tbody>${assumptions.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="r">${esc(v)}</td></tr>`).join('')}</tbody></table>
-  <h4>Calculation methodology</h4><p>Savings are avoided incremental expenditure versus an alternative security architecture, not reductions to the existing security budget. Recurring benefits ramp in year 1. One-time avoided expenditure is shown separately, never treated as recurring, never priced into the annual fee and never multiplied into enterprise value. EBITDA improvement counts only savings on spend the customer has budgeted or planned, plus contribution profit, less the Vorixs investment; savings on alternative spend that is not in plan are shown as avoided future spend and are not capitalized.</p>
-  <h4>Material exclusions</h4><p>${riskShown() ? 'Risk-adjusted loss reduction is shown separately and excluded from totals. ' : 'Risk-adjusted loss reduction is excluded. '}Released engineering capacity not confirmed as cash, existing products that must remain (endpoint, workforce identity, vaults) and unvalidated cost items are excluded from savings, EBITDA and ROI.</p>
+  <h4>Calculation methodology</h4><p>${nm ? esc(methodNotes().join(' ')) : `Savings are avoided incremental expenditure versus an alternative security architecture, not reductions to the existing security budget. Recurring benefits ramp in year 1. One-time avoided expenditure is shown separately, never treated as recurring, never priced into the annual fee and never multiplied into enterprise value. EBITDA improvement counts only savings on spend the customer has budgeted or planned, plus contribution profit, less the Vorixs investment; savings on alternative spend that is not in plan are shown as avoided future spend and are not capitalized.`}</p>
+  <h4>Material exclusions</h4><p>${nm ? (S.mode === 'infra' ? 'Tenant-controlled compute unless attributable to the operator, capacity counted as both savings and revenue, risk-adjusted exposure and unvalidated cost items are excluded.' : 'The partner’s customer-facing revenue is not counted as Vorixs revenue; shared overhead and customer acquisition cost are excluded.') : `${riskShown() ? 'Risk-adjusted loss reduction is shown separately and excluded from totals. ' : 'Risk-adjusted loss reduction is excluded. '}Released engineering capacity not confirmed as cash, existing products that must remain (endpoint, workforce identity, vaults) and unvalidated cost items are excluded from savings, EBITDA and ROI.`}</p>
   <h4>Technical validation objectives</h4><ul>${validationObjectives().map(x => `<li>${esc(x)}</li>`).join('')}</ul>
   <h4>Proposed evaluation process</h4><p>Establish preliminary economics → agree deployment scope → agree commercial terms → agree success criteria → 30-day risk-free evaluation → validate technical and economic assumptions → executive readout → production licensing on successful acceptance.</p>
   <h4>Sources</h4><ul>${sources.map(([l, u]) => `<li>${esc(l)}: ${esc(u)}</li>`).join('')}</ul><p class="note">${esc(verifiedNote())}</p></div></article>`;
@@ -653,7 +671,7 @@ VIEWS.library = {
     const tabs = `<div class="seg" style="flex-wrap:wrap;margin-bottom:14px">${libs.map(([k, l]) => `<button data-act="lib" data-v="${k}" aria-pressed="${cur === k}">${esc(l)}</button>`).join('')}</div>`;
     let body;
     if (cur === 'vendor') body = `<div class="scroll"><table class="t"><thead><tr><th>Vendor / product</th><th>Capability</th><th>Unit</th><th class="r">List price</th><th class="r">Annualized</th><th>Status</th>${INTERNAL ? '<th></th>' : ''}</tr></thead><tbody>${L.vendorRefs.map((v, i) => `<tr><td><b>${esc(v.vendor)}</b> ${esc(v.product)}<br><a href="${esc(v.url)}" target="_blank" rel="noopener" style="color:var(--blue);font-size:12px">${esc(v.url.replace('https://', ''))}</a></td><td>${esc(v.capability)}</td><td>${esc(v.unit)}</td><td class="r">${esc(money(v.price, { full: true }))}</td><td class="r">${esc(money(v.annual, { full: true }))}${v.annualUnit ? ' / ' + esc(v.annualUnit) : ''}</td><td>${v.verified ? `<span class="chip c-confirmed">Verified ${esc(v.verified)}</span>` : '<span class="chip c-illustrative">Pending verification</span>'}</td>${INTERNAL ? `<td><button class="btn" data-act="verify" data-i="${i}">${v.verified ? 'Re-verify' : 'Mark verified'}</button></td>` : ''}</tr>`).join('')}</tbody></table></div><p class="note">Published list prices are not negotiated enterprise prices. Apply a discount or a direct customer quote in Economic Impact. Vorixs is not a blanket replacement for these products: identify only the incremental capabilities that could be avoided, subject to validation.</p>`;
-    else if (cur === 'refs') body = `<table class="t"><tbody>${L.breachRefs.concat(L.techRefs).map(r => `<tr><td>${esc(r.label)}${r.value ? ' · ' + esc(money(r.value)) : ''}${r.note ? `<br><small style="color:var(--ink2)">${esc(r.note)}</small>` : ''}</td><td>${chip(r.cls === 'vorixs' ? 'illustrative' : 'published')}<br><small style="color:var(--ink2)">${esc(r.cls === 'vorixs' ? 'Vorixs internal benchmark' : 'Published research')}</small></td><td>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--blue)">Source</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
+    else if (cur === 'refs') body = `<table class="t"><tbody>${L.breachRefs.concat(L.techRefs, L.marketRefs).map(r => `<tr><td>${esc(r.label)}${r.value ? ' · ' + esc(money(r.value)) : ''}${r.note ? `<br><small style="color:var(--ink2)">${esc(r.note)}</small>` : ''}</td><td>${chip(r.cls === 'vorixs' ? 'illustrative' : 'published')}<br><small style="color:var(--ink2)">${esc(r.cls === 'vorixs' ? 'Vorixs internal benchmark' : 'Published research')}</small></td><td>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--blue)">Source</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
     else {
       const rows = L[cur];
       body = `<div class="scroll"><table class="t"><thead><tr><th>Cost category</th><th>Billing unit</th><th class="r">Low</th><th class="r">Base</th><th class="r">High</th><th>Source</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${esc(r.cat)}</td><td>${esc(r.unit)}</td>${['low', 'base', 'high'].map(k => INTERNAL ? `<td><input data-lib="${cur}.${i}.${k}" value="${esc(r[k])}" aria-label="${esc(r.cat)} ${k}"></td>` : `<td class="r">${esc(r.unit === '%' || r.unit === 'ratio' ? r[k] : money(r[k], { full: true }))}</td>`).join('')}<td>${chip('illustrative')}</td></tr>`).join('')}</tbody></table></div><p class="note">Editable budgeting assumptions, not verified market averages unless linked to a verified published price. Mutually exclusive alternatives (cloud-managed, self-hosted, enterprise-licensed) are never aggregated automatically.</p>`;
@@ -681,82 +699,35 @@ async function resolveNames() {
 }
 /*@/internal*/
 
+/*@include ui/audience.js*/
+/*@include ui/modes-ui.js*/
+/*@include ui/investment.js*/
+/*@include ui/proposal.js*/
+/*@include ui/preview.js*/
+
 /* ---------- Render ---------- */
 function renderMain() {
   R = calc();
   if (!views().some(([k]) => k === S.view)) S.view = 'overview';
-  const v = VIEWS[S.view];
+  const v = VT()[S.view];
   const left = v.left ? v.left() : null;
   $('main').innerHTML = (left ? `<div class="work"><div id="L">${left}</div><div id="RR">${v.right()}</div></div>` : `<div id="RR">${v.right()}</div>`) + (v.below ? v.below() : '');
   renderCtx(); renderSum(); v.draw && v.draw(); persist();
 }
+const VT = () => S.mode === 'infra' || S.mode === 'channel' ? Object.assign({}, VIEWS, MV[S.mode]) : VIEWS;
 function refresh() {
-  R = calc(); const v = VIEWS[S.view];
+  R = calc(); const v = VT()[S.view];
   const rr = $('RR'); if (rr) { const y = window.scrollY; rr.innerHTML = v.right(); v.draw && v.draw(); window.scrollTo(0, y); }
   renderSum(); renderCtxLite(); persist();
 }
-function renderCtxLite() { const b = document.querySelector('#ctx .who b'); if (b) b.textContent = S.mode === 'enterprise' ? (S.ent.customer.name || 'Untitled customer') : S.pf.label; }
+function renderCtxLite() { const b = document.querySelector('#ctx .who b'); if (b) b.textContent = scenarioName(); }
 
-/* ---------- Presentation ---------- */
-function presViews() {
-  const v = [['Economic opportunity', presOpp], ['Alternative architecture comparison', presPaths], ['The economics of AI scale', presAI]];
-  if (S.mode === 'pe') v.push(['Portfolio value creation', presPE]);
-  v.push(['Commercial investment', presInv]);
-  return v;
-}
-const pk = items => `<div class="pk">${items.map(([l, v, pos, sub]) => `<div><span class="lab">${esc(l)}</span><b class="${pos && v > 0 ? 'pos' : typeof v === 'number' ? sgn(v) : ''}">${esc(typeof v === 'number' ? money(v) : v)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`).join('')}</div>`;
-const slide = (head, left, right) => `<p class="s-head">${esc(head)}</p><div class="s-grid"><div>${left}</div><div>${right}</div></div>`;
-const presH = () => Math.max(220, Math.min(460, window.innerHeight * 0.42));
-function presOpp() {
-  if (S.mode === 'pe') { const t = R.totals; return slide(`Across ${int(t.companies)} portfolio companies, Vorixs is modeled to add ${money(t.ebitda)} of net annual EBITDA against the alternative architecture.`, pk([['Annual gross operating savings', t.gross, 1], ['One-time avoided (separate)', t.oneTime], ['Incremental contribution profit', t.contribution], ['Annual Vorixs investment', t.fee], ['Net annual EBITDA improvement', t.ebitda, 1]]), '<div class="chart" id="pres-ch"></div>'); }
-  const m = R.metrics;
-  return slide(`Vorixs avoids ${money(m.annualGross)} a year of incremental security spend for a ${money(m.annualInvestment)} annual investment${m.oneTime ? `, plus ${money(m.oneTime)} of one-time migration spend` : ''}.`,
-    pk([['Annual gross operating savings', m.annualGross, 1], ['One-time avoided (separate)', m.oneTime], ...(m.contribution ? [['Incremental contribution profit', m.contribution, 1]] : []), ['Annual Vorixs investment', m.annualInvestment], ['Annual net customer benefit', m.annualNet, 1, m.paybackRecurring ? `Payback ${m.paybackRecurring} months on recurring savings` : 'Recurring, run-rate']]), '<div class="chart" id="pres-ch"></div>');
-}
-function presPaths() {
-  if (S.mode === 'pe') { const p = R.paths; return slide(`Without Vorixs, the participating companies would add ${money(p.B)} a year of security spend; with Vorixs, ${money(p.C)} including the Vorixs investment.`, pk([['Alternative architecture · annual', p.B], ['Embed Vorixs · annual', p.C], ['Avoided incremental spend', p.B - p.C, 1], ['One-time: alternative vs Vorixs', money(p.oneB) + ' vs ' + money(p.oneC)]]), V.hbars(R.cohorts.filter(c => c.n).map(c => ({ label: c.label, note: c.n + ' companies', value: c.pathB - c.pathC })))); }
-  const p = R.paths, y = R.years, last = y[y.length - 1];
-  return slide(`The alternative architecture adds ${money(p.B.incremental)} a year; embedding Vorixs costs ${money(p.C.incremental)} including Vorixs, saving ${money(p.savingsBvsC)} a year and ${money(last.cumAlt - last.cumVx)} over ${y.length} years.`,
-    `<div class="paths pres-paths"><div><span class="lab">Status quo</span><b style="font-size:18px">Existing stack only</b><small>No added post-quantum or agent protection${p.A.exposure !== null && riskShown() ? '; ' + money(p.A.exposure) + ' expected annual loss' : ''}</small></div><div><span class="lab">Alternative architecture</span><b>${esc(money(p.B.incremental))}</b><small>a year · ${esc(money(p.B.oneTime))} one-time</small></div><div class="vx"><span class="lab">Embed Vorixs</span><b>${esc(money(p.C.incremental))}</b><small>a year incl. Vorixs · ${esc(money(p.C.oneTime))} one-time</small></div></div>`, '<div class="chart" id="pres-ch"></div>');
-}
-function presAI() {
-  const c = S.mode === 'pe' ? R.curve : agentRows();
-  if (!c) return slide('Agent growth is not modeled in this scenario.', '', '');
-  const y5 = c[4];
-  const sens = S.mode === 'enterprise' ? `<table class="t" style="margin-top:2vh"><thead><tr><th>Alternative vendor discount</th><th class="r">Five-year net</th></tr></thead><tbody>${discountSensitivity().map(([d, cn]) => `<tr><td>${d ? pct(d) + ' off list' : 'List price'}</td><td class="r${sgn(cn)}">${esc(money(cn))}</td></tr>`).join('')}</tbody></table>` : '';
-  return slide(`At ${int(y5.agents)} agents in year 5, the alternative would cost ${money(y5.alt)} a year for agent security alone; Vorixs plus residual tooling, ${money(y5.vorixs)}.`,
-    pk([['Agents in year 5', int(y5.agents)], ['Year-5 alternative cost', y5.alt], ['Five-year net', y5.cumNet, 1, 'Full Vorixs investment set against agent tooling only']]) + sens, '<div class="chart" id="pres-ch"></div>');
-}
-function presPE() { const t = R.totals; return slide(`${money(t.ebitda)} of net annual EBITDA against plan is ${bps(t.marginBps)} of margin and ${money(t.ev)} of potential enterprise value across ${int(t.companies)} companies, plus ${money(t.avoidedFuture)} of avoided future spend.`, pk([['Participating companies', int(t.companies)], ['Net EBITDA improvement', t.ebitda, 1], ['Margin improvement', bps(t.marginBps)], ['Potential enterprise value', t.ev, 1], ...(t.arr ? [['Commercialization ARR', t.arr, 1]] : [])]), '<div class="chart" id="pres-ch"></div>'); }
-function presInv() {
-  const steps = ['Preliminary economics', 'Deployment scope', 'Commercial terms', 'Success criteria', '30-day evaluation', 'Executive readout'];
-  const flow = `<div class="steps">${steps.map((x, i) => `<div><b>${i + 1}</b><span>${x}</span></div>`).join('')}</div>`;
-  if (S.mode === 'pe') { const t = R.totals; return slide(`For ${money(t.fee)} a year across the portfolio, the modeled net EBITDA improvement is ${money(t.ebitda)}.`, pk([['Annual Vorixs investment', t.fee], ['Net EBITDA improvement', t.ebitda, 1], ['Three-year net value', t.three, 1]]), `<p class="lab">Proposed evaluation</p><p class="sub">Concurrent 30-day evaluations across the sponsor and up to three selected portfolio companies.</p>${flow}`); }
-  const m = R.metrics, kept = Math.max(0, m.customerValue - m.annualInvestment);
-  return slide(m.annualNet >= 0 ? `For ${money(m.annualInvestment)} a year, you keep ${money(kept)} of modeled annual value (${shareTxt(m)}).` : `At ${money(m.annualInvestment)} a year, recurring value is ${money(m.customerValue)}; the evaluation must confirm more value or the scope must change.`,
-    pk([['Annual investment', m.annualInvestment], ['Customer retained value', kept, 1], ['Three-year impact', m.threeYear, 1, 'Recurring only: ' + money(m.threeYearRecurring)]]) + `<div style="margin-top:2vh">${allocation()}</div>` + `<table class="t" style="margin-top:2vh"><tbody>${scopeRows().slice(0, 2).map(([l, v]) => `<tr><td>${esc(l)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`,
-    `<p class="lab">Proposed 30-day risk-free evaluation</p>${flow}<ul class="sub" style="margin-top:2vh">${validationObjectives().slice(0, 3).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
-}
-function renderPres() {
-  const pv = presViews(); S.pres = Math.max(0, Math.min(S.pres, pv.length - 1));
-  const [title, fn] = pv[S.pres];
-  $('pres-who').textContent = (S.mode === 'enterprise' ? (S.ent.customer.name || '') : (S.pf.sponsor || S.pf.label)) + (isDraft() ? ' · DRAFT' : '');
-  const basis = S.mode === 'enterprise' && S.display !== 'all' ? ' · ' + (S.display === 'validated' ? 'validated only' : 'validated + confirmed') : '';
-  $('pres-body').innerHTML = `${isDraft() ? '<p class="s-draft">DRAFT · pricing pending internal approval</p>' : ''}<span class="lab">${esc(title)} · ${S.mode === 'enterprise' ? 'modeled annual economics' : 'illustrative portfolio economics'}${esc(basis)}</span>${fn()}`;
-  $('pres-dots').innerHTML = pv.map((_, i) => `<i class="${i === S.pres ? 'on' : ''}"></i>`).join('') + `<span class="cnt">${S.pres + 1} / ${pv.length}</span>`;
-  const el = $('pres-ch'); if (!el) return;
-  const H = presH();
-  if (title === 'Economic opportunity') { if (S.mode === 'pe') { const t = R.totals; V.waterfall(el, [{ label: 'Gross recurring savings', value: t.gross }, { label: 'Contribution profit', value: t.contribution }, { label: 'Vorixs investment', value: -t.fee }, { label: 'Net EBITDA', value: t.ebitda, kind: 'total' }].filter(i => i.kind || i.value), { height: H }); } else { const m = R.metrics, sumL = f => C.r2(R.lines.filter(f).reduce((a, l) => a + l.annual, 0)); V.waterfall(el, [{ label: 'Compute savings', value: sumL(l => l.id === 'compute') }, { label: 'Avoided tooling', value: sumL(l => l.id.startsWith('tool-')) }, { label: 'Avoided personnel', value: sumL(l => l.id === 'fte') }, { label: 'Contribution profit', value: m.contribution }, { label: 'Vorixs investment', value: -m.annualInvestment }, { label: 'Net annual value', value: m.annualNet, kind: 'total' }].filter(i => i.kind || i.value), { height: H }); } }
-  else if (title === 'Alternative architecture comparison') drawTco('pres-ch', H);
-  else if (title === 'The economics of AI scale') { if (S.mode === 'pe') { const c = R.curve; V.line(el, { height: H, labels: c.map(r => 'Year ' + r.year), series: [{ name: 'Alternative (all participating companies)', values: c.map(r => r.alt), color: '#171C59', dash: '7 4', marker: 'square' }, { name: 'Vorixs + residual tooling', values: c.map(r => r.vorixs), color: '#2338B5', width: 3.5 }] }); } else drawAgents('pres-ch', H); }
-  else if (title === 'Portfolio value creation') { const t = R.totals; const ro = new ResizeObserver(() => { }); ro.disconnect(); el.innerHTML = V.hbars(R.cohorts.filter(c => c.n).map(c => ({ label: c.label, note: c.n + ' companies · potential EV', value: c.ev })).concat(R.comm ? [{ label: 'Commercialization', note: 'potential EV', value: t.contribution * C.num(S.pf.multiple, 12), color: '#344BD0' }] : [])); }
-}
-const presMove = d => { S.pres += d; renderPres(); };
-function present(on) { $('pres').classList.toggle('on', on); if (!on) { S.view = 'overview'; renderMain(); setTimeout(() => { const b = document.querySelector('[data-act=present]'); b && b.focus(); }, 0); } if (on) { renderPres(); setTimeout(() => $('pres-next').focus(), 0); try { $('pres').requestFullscreen && $('pres').requestFullscreen().catch(() => { }); } catch (_) { } } else { try { document.fullscreenElement && document.exitFullscreen(); } catch (_) { } } }
+/* ---------- Presentation: see ui/proposal.js ---------- */
 
 /* ---------- Persistence, audit, exports ---------- */
 let pT = null;
 function persist() {
+  /*@customer*/if (FRAMED) return;/*@/customer*/
   try { window.claude?.hot?.snapshot?.(() => S); } catch (_) { }
   clearTimeout(pT); pT = setTimeout(() => { try { localStorage.setItem('vx-' + BUILD, JSON.stringify(S)); } catch (_) { } }, 400);
 }
@@ -771,7 +742,7 @@ function audit(action, detail) {
 }
 const show = v => v === null || v === undefined || v === '' ? 'blank' : typeof v === 'boolean' ? (v ? 'on' : 'off') : typeof v === 'number' ? v.toLocaleString('en-US') : String(v);
 const showT = (v, t) => v === null || v === undefined || v === '' ? 'blank' : t === 'pct' ? pct(v, 1) : t === 'money' ? money(v, { full: true }) : show(v);
-const scenarioName = () => S.mode === 'enterprise' ? (S.ent.customer.name || S.ent.name || 'Untitled customer') : S.pf.label;
+const scenarioName = () => S.mode === 'enterprise' ? (S.ent.customer.name || S.ent.name || 'Untitled customer') : S.mode === 'pe' ? S.pf.label : S.mode === 'infra' ? (S.inf.customer.name || 'Untitled operator') : (S.ch.customer.name || 'Untitled partner');
 function dlg(html) { $('dlg-in').innerHTML = html; try { $('dlg').showModal(); } catch (_) { $('dlg').setAttribute('open', ''); } }
 async function download(filename, data) {
   if (!DL) { toast('Downloads are not available in this view. Use Copy instead.'); return; }
@@ -781,7 +752,11 @@ function csvModel() {
   const q = v => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
   const out = [['Section', 'Item', 'Value'], ['Export', 'Generated', new Date().toLocaleString('en-US')], ['Export', 'Scenario', scenarioName()], ['Export', 'Display basis', { validated: 'Validated only', confirmed: 'Validated + customer-confirmed', all: 'All modeled' }[S.display]], ['Export', 'Status', isDraft() ? 'DRAFT: pricing pending approval' : custAdjusted() ? 'Investment adjusted by viewer' : 'Final']];
   const show = riskShown();
-  if (S.mode === 'enterprise') {
+  if (S.mode === 'infra' || S.mode === 'channel') {
+    Object.entries(R.metrics).forEach(([k, v]) => out.push(['Metric', k, v]));
+    (R.lines || []).forEach(l => out.push(['Value line', l.label + ' [' + CONF[l.conf] + ']', l.annual]));
+    R.rows.forEach(y => Object.entries(y).forEach(([k, v]) => out.push(['Year ' + y.year, k, v])));
+  } else if (S.mode === 'enterprise') {
     const m = R.metrics; Object.entries(m).filter(([k]) => k !== 'riskBenefit' || show).forEach(([k, v]) => out.push(['Metric', k, v]));
     R.lines.filter(l => l.group !== 'Released capacity' || true).forEach(l => out.push(['Value line', l.label + ' [' + CONF[l.conf] + ']', l.annual]));
     R.years.forEach(y => Object.entries(y).filter(([k]) => k !== 'risk' || show).forEach(([k, v]) => out.push(['Year ' + y.year, k, v])));
@@ -849,6 +824,9 @@ main.addEventListener('change', e => {
   if (p === 'ent.archetype') { const old = S.ent, oldArch = L.archetypes[prev] || {}; const keepRev = old.customer.revenue !== oldArch.revenue && old.customer.revenue; S.ent = C.fromArchetype(v, old.caseId, { customer: { name: old.customer.name } }); if (keepRev) S.ent.customer.revenue = old.customer.revenue; S.ent.demo = ''; toast('Template assumptions loaded' + (keepRev ? '; your revenue was kept' : '')); /*@internal*/S.deal = newDeal(v, S.cfg);/*@/internal*/ }
   if (p === 'ent.demo' && v) { S.ent = newEnt(v); applyCase(S.ent, S.ent.caseId); /*@internal*/S.deal = newDeal(S.ent.archetype, S.cfg);/*@/internal*/ }
   if (p === 'pf.id') { const c = S.pf.caseId; S.pf = newPf(v); S.pf.caseId = c; }
+  if (p === 'inf.demo') { const c = S.inf.s.caseId; S.inf = newInf(v); applyInfCase(S.inf, c); }
+  if (p === 'ch.demo') { const c = S.ch.c.caseId; S.ch = newCh(v); applyChCase(S.ch, c); }
+  if (p === 'ent.archetype') withScope(S.ent);
   if (p === 'ent.risk.impactRef') { const b = L.breachRefs.find(x => x.id === v); if (b) S.ent.risk.impact = b.value; }
   if (/^pf\.cohorts\.\d+\.archetype$/.test(p)) { const i = +p.split('.')[2]; delete S.pf.cohorts[i].investment; }
   if (el.dataset.t === 'money' || el.dataset.t === 'int') el.value = fmtIn(v, el.dataset.t);
@@ -856,20 +834,27 @@ main.addEventListener('change', e => {
   if (JSON.stringify(prev) !== JSON.stringify(v ?? null)) audit(p.startsWith('cfg.') ? 'Pricing settings changed' : p.startsWith('deal.') ? 'Deal terms changed' : 'Assumption changed', (el.dataset.label || LBL[p] || el.getAttribute('aria-label') || p) + ': ' + showT(prev, el.dataset.t) + ' → ' + showT(v, el.dataset.t));
   const typed = !['sel', 'chk'].includes(el.dataset.t);
   if (el.dataset.t === 'pct') el.value = fmtIn(v, 'pct');
-  if (el.dataset.re || /archetype|\.demo$|pf\.id|\.method$|\.enabled$|marginMode|\.status$|deal\.tier|pf\.cohorts|pf\.scale|pf\.evBasis/.test(p)) renderMain(); else if (!typed || el.closest('#RR')) refresh();
+  if (el.dataset.re || /archetype|\.demo$|pf\.id|\.method$|\.enabled$|marginMode|\.status$|deal\.tier|pf\.cohorts|pf\.scale|pf\.evBasis|inf\.demo|ch\.demo|\.kind$|licenseModel|budgetConfirmed|showEvEarly/.test(p)) renderMain(); else if (!typed || el.closest('#RR')) refresh();
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v;
   if (a === 'view') { S.view = v; renderMain(); window.scrollTo(0, 0); return; }
-  if (a === 'mode') { S.mode = v; S.view = 'overview'; audit('Mode', v); renderMain(); return; }
-  if (a === 'case') { if (S.mode === 'enterprise') applyCase(S.ent, v); else { S.pf.caseId = v; S.pf.commercialization.adoption = L.caseAssumptions[v].adoption; } audit('Scenario case', v); renderMain(); return; }
+  if (a === 'aud') { setAudience(v); audit('Audience', AUD[v].name); renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'case') { if (S.mode === 'enterprise') applyCase(S.ent, v); else if (S.mode === 'infra') applyInfCase(S.inf, v); else if (S.mode === 'channel') applyChCase(S.ch, v); else { S.pf.caseId = v; S.pf.commercialization.adoption = L.caseAssumptions[v].adoption; } audit('Scenario case', v); renderMain(); return; }
+  if (a === 'about') { aboutDlg(); return; }
+  if (a === 'unlock-inf') { const f = S.inf; if (!f.unlocked) { f.proposal = clone(f.s.investment); f.unlocked = true; } else { if (f.proposal) f.s.investment = f.proposal; f.unlocked = false; } renderMain(); return; }
+  if (a === 'unlock-ch') { const f = S.ch; if (!f.unlocked) { f.proposal = clone(f.c); f.unlocked = true; } else { if (f.proposal) f.c = f.proposal; f.unlocked = false; } renderMain(); return; }
+  if (a === 'addseg') { S.ch.c.segments.push({ id: 's-' + Date.now().toString(36), label: 'New segment', share: 0, price: 10000, wholesale: 4000, delivery: 2000 }); audit('Segment added', ''); renderMain(); return; }
+  if (a === 'rmseg') { const x = S.ch.c.segments.splice(+b.dataset.i, 1)[0]; audit('Segment removed', x.label); renderMain(); return; }
+  if (a === 'print-deck') { printDeck(); return; }
+  if (a === 'dl-deck') { await download('Vorixs-proposal-' + analysisId() + '.html', proposalFile()); return; }
   if (a === 'display') { S.display = v; refresh(); return; }
   if (a === 'set') { setp(S, b.dataset.p, v); audit('Method', (b.dataset.p) + ' → ' + v); renderMain(); return; }
   if (a === 'lib') { S.lib = v; refresh(); return; }
   if (a === 'present') { S.pres = 0; present(true); audit('Presentation', 'Started'); return; }
   if (a === 'reset') { dlg(`<h3>Reset assumptions?</h3><p>This restores the template for ${esc(scenarioName())} and discards unsaved edits.</p><div class="acts"><button class="btn" data-act="dlg-x">Cancel</button><button class="btn pri" data-act="reset-ok">Reset</button></div>`); return; }
-  if (a === 'reset-ok') { $('dlg').close(); if (S.mode === 'enterprise') { S.ent = newEnt(S.ent.demo || 'demo-ent'); /*@internal*/S.deal = newDeal(S.ent.archetype, S.cfg);/*@/internal*/ } else S.pf = newPf(S.pf.id); audit('Reset', 'Assumptions reset to template'); renderMain(); toast('Assumptions reset'); return; }
+  if (a === 'reset-ok') { $('dlg').close(); if (S.mode === 'enterprise') { S.ent = newEnt(S.ent.demo || AUD[audOf()].demo || 'demo-ent'); /*@internal*/S.deal = newDeal(S.ent.archetype, S.cfg);/*@/internal*/ } else if (S.mode === 'infra') S.inf = newInf(S.inf.demo || S.inf.id); else if (S.mode === 'channel') S.ch = newCh(S.ch.demo || S.ch.id); else S.pf = newPf(S.pf.id); audit('Reset', 'Assumptions reset to template'); renderMain(); toast('Assumptions reset'); return; }
   if (a === 'rmtool') { const t = S.ent.secops.tooling.splice(+b.dataset.i, 1)[0]; audit('Tooling removed', t.label); renderMain(); return; }
   if (a === 'rmimported') { const n = S.pf.cohorts.filter(c => c.imported).length; S.pf.cohorts = S.pf.cohorts.filter(c => !c.imported); audit('Portfolio import', 'Removed ' + n + ' imported companies'); renderMain(); return; }
   if (a === 'csv-ok' || a === 'csv-replace') { const rows = window._csvRows || []; if (a === 'csv-replace') S.pf.cohorts = S.pf.cohorts.filter(c => !c.imported); S.pf.cohorts.push(...rows); audit('Portfolio import', rows.length + ' companies' + (a === 'csv-replace' ? ' (replaced previous import)' : '')); $('dlg').close(); toast(rows.length + ' companies imported'); renderMain(); return; }
@@ -891,11 +876,12 @@ document.addEventListener('click', async e => {
   if (a === 'unlock') { const e = S.ent; if (!e.investmentUnlocked) { e.proposal = clone(e.investment); e.investmentUnlocked = true; } else { if (e.proposal) e.investment = e.proposal; e.investmentUnlocked = false; } renderMain(); return; }
   if (a === 'hard-reset') { try { localStorage.removeItem('vx-' + BUILD); } catch (_) { } location.reload(); return; }
   /*@internal*/
+  if (a === 'preview') { openPreview(); return; }
   if (a === 'verify') { const r = L.vendorRefs[+b.dataset.i]; r.verified = new Date().toLocaleDateString('en-US'); r.status = 'Verified'; audit('Benchmark verified', r.vendor + ' ' + r.product + ' at ' + money(r.price, { full: true }) + '/' + r.unit); saveLib(); refresh(); return; }
   if (a === 'addband') { S.cfg.approvalBands.push({ upTo: 1, approver: 'CEO' }); audit('Settings', 'Approval band added'); renderMain(); return; }
   if (a === 'rmband') { if (S.cfg.approvalBands.length > 1) { S.cfg.approvalBands.splice(+b.dataset.i, 1); audit('Settings', 'Approval band removed'); renderMain(); } return; }
   if (a === 'appr-req' || a === 'appr-ok' || a === 'appr-no') {
-    const ent = S.mode === 'enterprise', ap = ent ? S.deal.approval : S.pf.approval;
+    const ent = S.mode !== 'pe', ap = ent ? S.deal.approval : S.pf.approval;
     const what = ent ? R.price.approver + ' · ' + money(R.price.final, { full: true }) + ' (' + pct(R.price.effDiscount, 1) + ' effective discount)' : (ap.approver || '') + ' · below-floor portfolio fees: ' + R.pricing.filter(x => x.below && x.n).map(x => x.label + ' ' + money(x.fee)).join(', ');
     if (a === 'appr-req') { ap.status = 'pending'; ap.requestedBy = ME; audit('Approval requested', what); refresh(); return; }
     const ok = a === 'appr-ok';
@@ -905,10 +891,10 @@ document.addEventListener('click', async e => {
     audit(ok ? (self ? 'Approval granted (self, owner)' : 'Approval granted') : 'Approval rejected', what); refresh(); return;
   }
   if (a === 'save') { dlg(`<h3>Save scenario</h3><div class="fld wide"><label for="sv-name">Scenario name</label><input id="sv-name" value="${esc(S.mode === 'enterprise' ? (S.ent.customer.name || S.ent.name) : S.pf.label)}"></div><div class="acts"><button class="btn" data-act="dlg-x">Cancel</button><button class="btn pri" data-act="save-ok">Save</button></div>`); return; }
-  if (a === 'save-ok') { const name = $('sv-name').value.trim() || 'Untitled'; const id = (S.curId && S.curName === name) ? S.curId : 's-' + Date.now().toString(36); const doc = { name, mode: S.mode, data: JSON.stringify({ ent: S.ent, pf: S.pf, deal: S.deal }), updatedAt: Date.now(), by: ME || '' }; S.curId = id; S.curName = name; if (DB) { try { await DB.doc('scenarios/' + id).set(doc); toast('Saved: ' + name); } catch (_) { toast('Save failed'); } } else { SAVED = SAVED.filter(x => x.id !== id).concat([Object.assign({ id }, doc)]); toast('Saved for this session'); } audit('Scenario saved', name); $('dlg').close(); return; }
-  if (a === 'open') { const list = SAVED.slice().sort((x, y) => y.updatedAt - x.updatedAt); dlg(`<h3>Saved scenarios</h3>${list.length ? `<table class="t"><tbody>${list.map(x => `<tr><td><b>${esc(x.name)}</b><br><small style="color:var(--ink2)">${esc(x.mode === 'pe' ? 'Private equity' : 'Enterprise')} · ${esc(new Date(x.updatedAt).toLocaleString('en-US'))}</small></td><td class="r"><button class="btn" data-act="load" data-v="${esc(x.id)}">Open</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">No saved scenarios yet. Use Save to keep one for your team.</div>'}<div class="acts"><button class="btn" data-act="dlg-x">Close</button></div>`); return; }
-  if (a === 'load') { const x = SAVED.find(y => y.id === v); if (x) { let d; try { d = JSON.parse(x.data); } catch (_) { toast('That saved scenario could not be read'); return; } S.ent = migrateEnt(d.ent); S.pf = Object.assign(newPf(d.pf && d.pf.id || 'ta'), d.pf || {}); if (d.deal) S.deal = Object.assign(newDeal(S.ent.archetype, S.cfg), d.deal); S.mode = x.mode; S.curId = x.id; S.curName = x.name; S.view = 'overview'; audit('Scenario opened', x.name); $('dlg').close(); renderMain(); } return; }
-  if (a === 'dup') { S.curId = null; if (S.mode === 'enterprise') S.ent.customer.name = (S.ent.customer.name || 'Scenario') + ' (copy)'; else S.pf.label = S.pf.label + ' (copy)'; audit('Scenario duplicated', S.mode === 'enterprise' ? S.ent.customer.name : S.pf.label); renderMain(); toast('Duplicated. Save to keep it'); return; }
+  if (a === 'save-ok') { const name = $('sv-name').value.trim() || 'Untitled'; const id = (S.curId && S.curName === name) ? S.curId : 's-' + Date.now().toString(36); const doc = { name, mode: S.mode, aud: audOf(), data: JSON.stringify({ ent: S.ent, pf: S.pf, deal: S.deal, deals: S.deals, inf: S.inf, ch: S.ch, aud: audOf() }), updatedAt: Date.now(), by: ME || '' }; S.curId = id; S.curName = name; if (DB) { try { await DB.doc('scenarios/' + id).set(doc); toast('Saved: ' + name); } catch (_) { toast('Save failed'); } } else { SAVED = SAVED.filter(x => x.id !== id).concat([Object.assign({ id }, doc)]); toast('Saved for this session'); } audit('Scenario saved', name); $('dlg').close(); return; }
+  if (a === 'open') { const list = SAVED.slice().sort((x, y) => y.updatedAt - x.updatedAt); dlg(`<h3>Saved scenarios</h3>${list.length ? `<table class="t"><tbody>${list.map(x => `<tr><td><b>${esc(x.name)}</b><br><small style="color:var(--ink2)">${esc((AUD[x.aud] || AUD[MODE_AUD[x.mode]] || { name: x.mode }).name)} · ${esc(new Date(x.updatedAt).toLocaleString('en-US'))}</small></td><td class="r"><button class="btn" data-act="load" data-v="${esc(x.id)}">Open</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">No saved scenarios yet. Use Save to keep one for your team.</div>'}<div class="acts"><button class="btn" data-act="dlg-x">Close</button></div>`); return; }
+  if (a === 'load') { const x = SAVED.find(y => y.id === v); if (x) { let d; try { d = JSON.parse(x.data); } catch (_) { toast('That saved scenario could not be read'); return; } S.ent = migrateEnt(d.ent); S.pf = Object.assign(newPf(d.pf && d.pf.id || 'ta'), d.pf || {}); if (d.deal) S.deal = Object.assign(newDeal(S.ent.archetype, S.cfg), d.deal); if (d.deals) S.deals = d.deals; if (d.inf) S.inf = d.inf; if (d.ch) S.ch = d.ch; S.mode = x.mode; S.aud = d.aud || MODE_AUD[x.mode]; S.curId = x.id; S.curName = x.name; S.view = 'overview'; audit('Scenario opened', x.name); $('dlg').close(); renderMain(); } return; }
+  if (a === 'dup') { S.curId = null; if (S.mode === 'enterprise') S.ent.customer.name = (S.ent.customer.name || 'Scenario') + ' (copy)'; else if (S.mode === 'infra') S.inf.customer.name += ' (copy)'; else if (S.mode === 'channel') S.ch.customer.name += ' (copy)'; else S.pf.label = S.pf.label + ' (copy)'; audit('Scenario duplicated', S.mode === 'enterprise' ? S.ent.customer.name : S.pf.label); renderMain(); toast('Duplicated. Save to keep it'); return; }
   /*@/internal*/
 });
 $('pres-prev').onclick = () => presMove(-1);
@@ -953,7 +939,9 @@ function migrateEnt(e) { const f = C.fromArchetype(e && e.archetype && L.archety
 function start(saved) {
   let st = saved && saved.ent ? saved : null;
   if (!st) { try { st = JSON.parse(localStorage.getItem('vx-' + BUILD) || 'null'); } catch (_) { st = null; } }
+  /*@customer*/if (FRAMED) st = null;/*@/customer*/
   if (st && st.v === 1 && st.ent) { st.v = STATE_V; st.ent = migrateEnt(st.ent); }
+  if (st && st.ent) { if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-titan'); if (!st.aud) st.aud = MODE_AUD[st.mode] || 'enterprise'; withScope(st.ent); }
   if (sane(st)) S = Object.assign(S, st);
   S.v = STATE_V;
   /*@internal*/if (!S.cfg || !S.cfg.tiers) S.cfg = clone(CFG0); if (!S.deal) S.deal = newDeal(S.ent.archetype, S.cfg); if (!S.deal.refTier) Object.assign(S.deal, { refTier: S.cfg.archetypeTier[S.ent.archetype] || 'enterprise', refCapture: S.cfg.defaultCapture });/*@/internal*/

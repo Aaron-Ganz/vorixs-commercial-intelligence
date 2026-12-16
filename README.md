@@ -46,3 +46,12 @@ npm run build   # dist/internal + dist/customer, with leak check
 - Migration: total budget **or** components, never both.
 - EV multiple applies only to sustainable recurring EBITDA.
 - Overlapping cost items are flagged and need a written explanation to count.
+
+## Second pass (16 Dec 2026)
+
+- **Six audiences** share four engines: SMB, Enterprise and PE portfolio company (enterprise engine), PE sponsor (portfolio engine), Critical infrastructure and Channel (`src/engine/modes.js`).
+- **Proposal deck** (Present): audience-specific pages from cover to methodology, version-stamped (`VX-…` analysis ID + assumptions library version), printable and downloadable.
+- **Customer view**: the internal app previews the real customer build with the current scenario (customer-safe payload only); the customer app's badge opens "About this analysis".
+- **Investment page**: deployment scope, licensing units vs scope, fee schedule in words and by year, value allocation, returns and the 30-day evaluation.
+- **Supabase**: `supabase/migrations/…_vorixs_core.sql` + `supabase/bootstrap_admin.sql`; see `docs/SUPABASE.md`.
+- Tests: 74 engine tests, 4,000-scenario exact-decimal reference, 60+ database access checks, browser regression across all audiences.

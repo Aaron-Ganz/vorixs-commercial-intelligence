@@ -468,7 +468,7 @@
       paths: { B: r2(sum(cohorts.map(c => c.pathB))), C: r2(sum(cohorts.map(c => c.pathC))), oneB: r2(sum(cohorts.map(c => c.oneB))), oneC: r2(sum(cohorts.map(c => c.oneC))) },
       totals: {
         companies: r2(sum(cohorts.map(c => c.n))), gross: T('gross'), oneTime: T('oneTime'), arr: commOn ? comm.y1.arr : 0, vxArr: commOn ? comm.y1.vx : 0,
-        contribution: commC, fee: T('fee'), ebitda, avoidedFuture: T('avoidedFuture'), marginBps: revenue ? ebitda / revenue * 10000 : null,
+        contribution: commC, fee: T('fee'), ebitda, avoidedFuture: T('avoidedFuture'), netVsAlt: r2(T('ebitdaVsAlt') + commC), marginBps: revenue ? ebitda / revenue * 10000 : null,
         ev: r2(T('ev') + commC * multBase), three: r2(T('three') + commCum(3)), five: r2(T('five') + commCum(5)), risk: T('risk'), revenue,
         downstreamPartners: commCos
       },

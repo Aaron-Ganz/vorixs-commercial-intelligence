@@ -304,5 +304,67 @@ t('Portfolio: portfolio-level multiple and per-company drivers', () => {
   assert.ok(a.cohorts[0].perCo.annualGross !== b.cohorts[0].perCo.annualGross);
 });
 
+console.log('\nCritical infrastructure and channel models');
+const M = require('../src/engine/modes.js');
+t('§15 Titan: 400 × 25% → 100 adopters, ARR $2.5M, Vorixs $1M, delivery $500K, contribution $1M', () => {
+  const r = M.channel({ addressable: 400, eligible: 1, adoption: 0.25, retention: 1, segments: [{ id: 'b', share: 1, price: 25000, wholesale: 10000, delivery: 5000 }] });
+  const y = r.rows[0]; assert.strictEqual(y.adopters, 100); assert.strictEqual(y.arr, 2.5e6); assert.strictEqual(y.vorixs, 1e6); assert.strictEqual(y.delivery, 500000); assert.strictEqual(y.contribution, 1e6);
+});
+t('§15 LLR embedded: 5 × 200 × 15% → 150, ARR $3M, Vorixs $1.125M, delivery $600K, contribution $1.275M', () => {
+  const r = M.channel({ addressable: 1000, adoption: 0.15, segments: [{ id: 'b', share: 1, price: 20000, wholesale: 7500, delivery: 4000 }] });
+  const y = r.rows[0]; assert.strictEqual(y.adopters, 150); assert.strictEqual(y.arr, 3e6); assert.strictEqual(y.vorixs, 1125000); assert.strictEqual(y.delivery, 600000); assert.strictEqual(y.contribution, 1275000);
+});
+t('Channel: acquisitions add 200 addressable a year; Vorixs revenue never includes partner ARR', () => {
+  const r = M.channel({ addressable: 400, adoption: 0.25, acqPerYear: 200, segments: [{ id: 'b', share: 1, price: 25000, wholesale: 10000, delivery: 5000 }] });
+  assert.strictEqual(r.rows[1].addressable, 600); assert.strictEqual(r.rows[1].adopters, 150); assert.ok(r.rows.every(x => x.vorixs < x.arr));
+});
+t('Channel: minimum commitment binds and creates a true-up; break-even adopters', () => {
+  const r = M.channel({ addressable: 100, adoption: 0.1, minCommit: 500000, segments: [{ id: 'b', share: 1, price: 25000, wholesale: 10000, delivery: 5000 }] });
+  const y = r.rows[0]; assert.strictEqual(y.usage, 100000); assert.strictEqual(y.vorixs, 500000); assert.strictEqual(y.trueUp, 400000); assert.strictEqual(y.contribution, 250000 - 500000 - 50000);
+  assert.strictEqual(r.metrics.breakEvenAdopters, 25);
+});
+t('Channel: revenue share, unlimited fee, volume discount, segment mix', () => {
+  const segs = [{ id: 's', share: 0.5, price: 3000, wholesale: 1200, delivery: 600 }, { id: 'm', share: 0.5, price: 25000, wholesale: 10000, delivery: 5000 }];
+  const rs = M.channel({ addressable: 200, adoption: 0.5, licenseModel: 'revshare', revShare: 0.3, segments: segs }).rows[0];
+  assert.strictEqual(rs.arr, 50 * 3000 + 50 * 25000); assert.strictEqual(rs.vorixs, r2x(0.3 * rs.arr));
+  const un = M.channel({ addressable: 200, adoption: 0.5, licenseModel: 'unlimited', unlimitedFee: 400000, segments: segs }).rows[0]; assert.strictEqual(un.vorixs, 400000);
+  const vd = M.channel({ addressable: 200, adoption: 0.5, volumeThreshold: 50, volumeDiscount: 0.2, segments: segs }).rows[0]; assert.strictEqual(vd.vorixs, r2x(0.8 * (50 * 1200 + 50 * 10000)));
+});
+t('Channel: churn is not replaced beyond the adoption path', () => {
+  const r = M.channel({ addressable: 1000, adoption: 0.1, retention: 0.9, ramp: [0.5, 1, 1, 1, 1], segments: [{ id: 'b', share: 1, price: 1000, wholesale: 0, delivery: 0 }] });
+  assert.strictEqual(r.rows[0].adopters, 50); assert.strictEqual(r.rows[1].adopters, 50 * 0.9 + 50); assert.strictEqual(r.rows[2].adopters, r2x((95) * 0.9));
+});
+const infraBase = () => ({ kind: 'operator', itLoadMW: 100, operatorShare: 1, utilization: 0.85, revenuePerMW: 2351280, contributionMargin: 0.5, monetizeShare: 0.5,
+  compute: { method: 'overhead', eligible: 20e6, affected: 0.3, altOverhead: 0.2, avoidable: 0.25 }, secInfraAlt: 600000, secInfraAvoid: 0.5, fteAlt: 3, fteAvoided: 1, fteCost: 185000,
+  tenants: { count: 40, adoption: 0.25, price: 50000, wholesale: 15000, delivery: 10000 }, realizationY1: 0.5, investment: { annualFee: 500000, escalator: 0 } });
+t('Infrastructure: method B and D split the same avoided overhead (no double count)', () => {
+  const r = M.infra(infraBase()); const l = id => r.lines.find(x => x.id === id).annual;
+  assert.strictEqual(r.metrics.costSavingsFull, 300000); assert.strictEqual(l('compute'), 150000);
+  assert.ok(near(r.metrics.recoveredMW, 1.5, 1e-9)); assert.strictEqual(r.metrics.capacityFull, r2x(1.5 * 0.85 * 2351280 * 0.5)); assert.strictEqual(l('capacity'), r2x(r.metrics.capacityFull * 0.5));
+  assert.strictEqual(l('secinfra'), 300000); assert.strictEqual(l('fte'), 185000); assert.strictEqual(l('tenant'), 10 * (50000 - 15000 - 10000));
+  const all = M.infra(Object.assign(infraBase(), { monetizeShare: 1 })); assert.strictEqual(all.lines.find(x => x.id === 'compute').annual, 0);
+  const none = M.infra(Object.assign(infraBase(), { monetizeShare: 0 })); assert.strictEqual(none.lines.find(x => x.id === 'capacity').annual, 0);
+});
+t('Infrastructure: landlord without attributable tenant benefit counts operator share only', () => {
+  const r = M.infra(Object.assign(infraBase(), { kind: 'landlord', operatorShare: 0.1 })); assert.ok(near(r.metrics.recoveredMW, 0.15, 1e-9));
+  const a = M.infra(Object.assign(infraBase(), { kind: 'landlord', operatorShare: 0.1, tenantAttributable: true })); assert.ok(near(a.metrics.recoveredMW, 1.5, 1e-9));
+});
+t('Infrastructure: methods A and C; annual net = value − steady fee; years reconcile', () => {
+  const a = M.infra(Object.assign(infraBase(), { monetizeShare: 0, compute: { method: 'direct', altCost: 900000, vxCost: 400000 } }));
+  assert.strictEqual(a.lines.find(x => x.id === 'compute').annual, 500000);
+  const c = M.infra(Object.assign(infraBase(), { monetizeShare: 0, compute: { method: 'benchmark', opsPerYear: 3.6e15, altUs: 16, vxUs: 11, costPerCoreHour: 0.05 } }));
+  assert.strictEqual(c.lines.find(x => x.id === 'compute').annual, r2x(3.6e15 * 5 / 1e6 / 3600 * 0.05));
+  const r = M.infra(infraBase()); const v = r.lines.reduce((s, l) => s + l.annual, 0);
+  assert.strictEqual(r.metrics.annualNet, r2x(v - 500000));
+  r.rows.forEach(y => assert.strictEqual(y.net, r2x(y.recurring + y.oneTime - y.investment)));
+  assert.strictEqual(r.rows[0].compute, r2x(150000 * 0.5));
+});
+t('Infrastructure: greenfield one-time, expansion scaling, hybrid step-up fee', () => {
+  const r = M.infra(Object.assign(infraBase(), { kind: 'greenfield', retrofitAvoided: 2e6, expansionMWPerYear: 50, investment: { annualFee: 100000, stepUpFee: 500000, stepUpYear: 2, escalator: 0.05 } }));
+  assert.strictEqual(r.rows[0].oneTime, 2e6); assert.strictEqual(r.rows[0].fee, 100000); assert.strictEqual(r.rows[1].fee, 525000);
+  assert.strictEqual(r.rows[1].compute, r2x(150000 * 1.5)); assert.strictEqual(r.metrics.annualInvestment, 500000);
+});
+function r2x(x) { return C.r2(x); }
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

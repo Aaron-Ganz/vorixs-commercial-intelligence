@@ -143,6 +143,14 @@
     { id: 'ibm-health', label: 'IBM Cost of a Data Breach 2025: healthcare average', value: 7420000 }
   ].map(r => Object.assign({ cls: 'research', url: 'https://www.ibm.com/think/x-force/2025-cost-of-a-data-breach-navigating-ai', status: 'Pending verification' }, r));
 
+  // Market references for the critical infrastructure model (published; not Vorixs claims)
+  const marketRefs = [
+    { id: 'cbre-colo', label: 'CBRE North America Data Center Trends H2 2025: average asking rate $195.94 per kW per month (250–500 kW, primary markets)', value: 2351280, unit: 'per MW per year', url: 'https://www.cbre.com/insights/books/north-america-data-center-trends-h2-2025', note: 'Wholesale colocation asking rate; the operator\'s own billable revenue per MW should replace it.' },
+    { id: 'uptime-pue', label: 'Uptime Institute Global Data Center Survey 2026: industry average annual PUE 1.52', url: 'https://intelligence.uptimeinstitute.com/resource/uptime-institute-global-data-center-survey-2025', note: 'Context for power-cost estimates.' },
+    { id: 'spec-channel', label: 'Illustrative annual end-customer security pricing: SMB $1.2K–$6K, mid-market $10K–$50K, enterprise $50K–$250K (base $3K / $25K / $100K)', unit: 'per customer per year', note: 'Commercial modeling hypotheses from the Vorixs specification, not verified market prices.' }
+  ];
+  const version = '2026.12';
+
   const techRefs = [
     { id: 'meta-pq', label: 'Meta (May 2024): ~40% additional CPU cycles for an initial hybrid post-quantum key exchange', cls: 'research', url: 'https://engineering.fb.com/2024/05/22/security/post-quantum-readiness-tls-pqr-meta/', note: 'Applies to one cryptographic operation, not total enterprise compute.' },
     { id: 'vx-aes', label: 'Vorixs: 30%+ faster encryption than AES-256 (internal benchmark)', cls: 'vorixs', note: 'Company-provided. Methodology and hardware configuration pending. Not converted into compute savings.' },
@@ -180,5 +188,5 @@
     pe: ['How many portfolio companies could participate?', 'Which industries are most relevant?', 'Does the sponsor procure technology centrally?', 'Are purchasing decisions managed by individual portfolio companies?', 'Is there an existing operating or value creation team?', 'Are preferred vendor arrangements already in place?', 'Which companies have significant AI adoption?', 'Which companies could embed or resell Vorixs?', 'Would a dedicated portfolio deployment lead be valuable?']
   };
 
-  return { CASES, vendorRefs, cryptoInfra, agentNhi, migration, personnel, existingStack, compute, adminActivities, caseAssumptions, agentGrowthScenarios, breachRefs, techRefs, archetypes, capabilities, products, vxClasses, confidence, discovery };
+  return { version, marketRefs, CASES, vendorRefs, cryptoInfra, agentNhi, migration, personnel, existingStack, compute, adminActivities, caseAssumptions, agentGrowthScenarios, breachRefs, techRefs, archetypes, capabilities, products, vxClasses, confidence, discovery };
 });

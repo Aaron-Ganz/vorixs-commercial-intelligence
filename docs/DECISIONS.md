@@ -59,3 +59,21 @@ See `REVIEW-LOG.md` → "Needs a decision from Aaron": pricing policy (A / B / h
 | 15 | Revenue scaling | **Enter actual drivers per company** (agents, compute, migration); optional scaling to revenue with an elasticity (default 0.7) only where drivers are blank. |
 
 Consequence to review: with the budgeted-only basis and today's tier floors, the demo scenarios show negative EBITDA vs plan (e.g. TA illustrative −$2.0M, EV −$24.5M) while avoided future spend is $4.4M. Customers confirming planned spend (hires, tooling) or a lower-fee policy changes this.
+
+## Decided: 16 Dec 2026 (round 4, second pass)
+
+| # | Decision | Choice |
+|---|---|---|
+| 16 | Admin approval authority | Admin may approve at any level, including CEO-level requests ("for now that is ok"). |
+| 17 | Self-approval | Admin only, flagged `self_approved` and logged. Everyone else needs a different approver. |
+| 18 | Who sees pricing | Deal lead and above. Viewers see customer-safe numbers only. |
+| 19 | Who edits pricing settings and benchmarks | Admin and CFO (versioned, immutable). |
+| 20 | Sign-in | Email link, invite only. |
+| 21 | EBITDA vs plan and EV in customer outputs | Shown only after the customer confirms which spend is budgeted; the deal team can choose to show them earlier per scenario. Customers see the hybrid proposal (year-1 entry fee, step-up). No assumption that alternative hires are budgeted. (Recommended by Claude; accepted.) |
+| 22 | Audiences | Six: SMB, Enterprise, PE portfolio company, PE sponsor, Critical infrastructure, Channel. Each has its own template, lead metrics, investment page and proposal deck. |
+
+Open for Aaron:
+- Channel / OEM structures route to the top approver because the spec lists OEM / Distribution pricing as custom. Confirm, or set a floor (minimum Vorixs revenue) instead.
+- Hybrid entry fees are exact (e.g. $49,500, $207,671). Round to the nearest $1,000 or $5,000 in proposals?
+- PE sponsor fees are still per-company tier fees (no hybrid step-up at portfolio level). Should sponsor programs use the hybrid schedule too?
+- Infrastructure defaults that are illustrative: contribution margin on capacity (50%), operator compute and power spend, tenant pricing. Revenue per MW uses CBRE H2 2025 ($195.94/kW/month).
