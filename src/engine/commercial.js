@@ -20,12 +20,12 @@
 
   function price(result, deal, cfg) {
     const tier = cfg.tiers.find(t => t.id === deal.tier) || cfg.tiers[0];
-    const floor = tier.floor === null ? num(deal.customFloor) : tier.floor;
-    const capture = num(deal.capture, cfg.defaultCapture);
+    const floor = Math.max(0, tier.floor === null ? num(deal.customFloor) : num(tier.floor));
+    const capture = Math.min(1, Math.max(0, num(deal.capture, cfg.defaultCapture)));
     const base = baseFor(result, cfg.pricingBaseTiers, cfg); // result must be unfiltered (all confidence tiers)
     const suggested = r2(Math.max(floor, base * capture));
     const ladder = LADDER.map(L => { const b = baseFor(result, L.tiers, cfg); return { id: L.id, label: L.label, base: b, fee: r2(Math.max(floor, b * capture)), floorBinds: b * capture <= floor }; });
-    const list = deal.listPrice === null || deal.listPrice === undefined || deal.listPrice === '' ? suggested : num(deal.listPrice);
+    const list = deal.listPrice === null || deal.listPrice === undefined || deal.listPrice === '' ? suggested : Math.max(0, num(deal.listPrice));
     const discount = Math.min(1, Math.max(0, num(deal.discount)));
     const final = r2(list * (1 - discount));
     // Approval on the effective discount vs the suggested fee (catches list-price overrides);
@@ -38,20 +38,20 @@
     const approver = belowFloor ? (cfg.belowFloorApprover || top) : (effDiscount > 1e-9 ? band.approver : null);
     const needsApproval = belowFloor || effDiscount > 1e-9;
     // Contract economics
-    const esc = num(deal.escalator, cfg.escalator);
-    const term = num(deal.term, cfg.termYears);
-    const support = num(deal.support);
-    const downstream = num(deal.downstream);
-    const deploy = num(deal.deploymentFee);
+    const esc = Math.max(-1, num(deal.escalator, cfg.escalator));
+    const term = Math.min(10, Math.max(1, Math.round(num(deal.term, cfg.termYears))));
+    const support = Math.max(0, num(deal.support));
+    const downstream = Math.max(0, num(deal.downstream));
+    const deploy = Math.max(0, num(deal.deploymentFee));
     const acv = r2(final + support + downstream);
     let tcv = 0; const billing = [];
     for (let y = 1; y <= term; y++) { const fee = r2(final * Math.pow(1 + esc, y - 1)); const amt = r2(fee + support + downstream + (y === 1 ? deploy : 0)); billing.push({ year: y, fee, amount: amt }); tcv += amt; }
     tcv = r2(tcv);
-    const delivery = r2(acv * num(deal.deliveryPct, cfg.deliveryPct));
-    const gm = acv ? r2((acv - delivery) / acv) : null;
+    const delivery = r2(acv * Math.min(1, Math.max(0, num(deal.deliveryPct, cfg.deliveryPct))));
+    const gm = acv ? (acv - delivery) / acv : null;
     const preset = cfg.commissionPresets.find(p => p.id === deal.commission) || cfg.commissionPresets[0];
-    const rate = num(deal.commissionRate, preset.rate);
-    const collected = num(deal.collectedToDate);
+    const rate = Math.min(1, Math.max(0, num(deal.commissionRate, preset.rate)));
+    const collected = Math.max(0, num(deal.collectedToDate));
     const commissionContracted = r2(tcv * rate);
     const commissionCollected = r2(collected * rate);
     const commissionAnnual = r2(acv * rate);
@@ -60,7 +60,7 @@
       tier, floor, capture, base, suggested, ladder, list, discount, effDiscount, final, belowFloor, approver, needsApproval,
       acv, tcv, billing, delivery, gm, commission: { preset, rate, contracted: commissionContracted, collected: commissionCollected, annual: commissionAnnual, basis: cfg.commissionBasis },
       netContribution: r2(acv - delivery - commissionAnnual),
-      valueCaptured: customerValue > 0 ? r2(final / customerValue) : null,
+      valueCaptured: customerValue > 0 ? final / customerValue : null,
       recon: [['Pricing base (' + cfg.pricingBaseTiers.join(' + ') + ' recurring value)', base], ['× value capture', capture], ['vs ' + tier.label + ' floor', floor], ['= suggested annual software fee', suggested], ['list price', list], ['− discount ' + Math.round(discount * 1000) / 10 + '%', -r2(list * discount)], ['= final annual software fee', final]]
     };
   }
