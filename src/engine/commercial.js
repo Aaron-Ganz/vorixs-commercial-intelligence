@@ -23,6 +23,10 @@
   //   lower:  fee = max(minimum, modeled value × lower capture)            (Frame A)
   //   hybrid: year-1 entry fee = lower-policy fee; steps up to the floors fee from the step-up year,
   //           contingent on the 30-day evaluation validating the value      (Frame A → Frame B)
+  // Policy-computed fees round to the nearest unit (Aaron, 16 Dec: nearest $1,000). List overrides and
+  // negotiated discounts are applied as entered.
+  function roundFee(x, cfg) { const u = Math.max(0, num(cfg.feeRounding, 0)); x = Math.max(0, num(x)); return u > 0 ? Math.round(parseFloat((x / u).toPrecision(12))) * u : r2(x); }
+  function entryFeeFor(modeled, cfg) { return roundFee(Math.max(Math.max(0, num(cfg.lowerMinimum, 0)), modeled * Math.min(1, Math.max(0, num(cfg.lowerCapture, 0.15)))), cfg); }
   function price(result, deal, cfg) {
     const policy = deal.policy || cfg.pricingPolicy || 'floors';
     const tier = cfg.tiers.find(t => t.id === deal.tier) || cfg.tiers[0];
@@ -31,11 +35,11 @@
     const base = baseFor(result, cfg.pricingBaseTiers, cfg); // result must be unfiltered (all confidence tiers)
     const modeled = baseFor(result, ['measured', 'confirmed', 'published', 'illustrative'], cfg);
     const lowCap = Math.min(1, Math.max(0, num(cfg.lowerCapture, 0.15))), lowMin = Math.max(0, num(cfg.lowerMinimum, 0));
-    const lowerFee = r2(Math.max(lowMin, modeled * lowCap));
+    const lowerFee = roundFee(Math.max(lowMin, modeled * lowCap), cfg);
     const floor = policy === 'lower' ? lowMin : tierFloor;
-    const standard = r2(Math.max(tierFloor, base * capture));
+    const standard = r2(Math.max(tierFloor, roundFee(base * capture, cfg)));
     const suggested = policy === 'lower' ? lowerFee : standard;
-    const ladder = LADDER.map(L => { const b = baseFor(result, L.tiers, cfg); const fee = policy === 'lower' ? r2(Math.max(lowMin, b * lowCap)) : r2(Math.max(tierFloor, b * capture)); return { id: L.id, label: L.label, base: b, fee, floorBinds: policy === 'lower' ? b * lowCap <= lowMin : b * capture <= tierFloor }; });
+    const ladder = LADDER.map(L => { const b = baseFor(result, L.tiers, cfg); const fee = policy === 'lower' ? roundFee(Math.max(lowMin, b * lowCap), cfg) : r2(Math.max(tierFloor, roundFee(b * capture, cfg))); return { id: L.id, label: L.label, base: b, fee, floorBinds: policy === 'lower' ? b * lowCap <= lowMin : b * capture <= tierFloor }; });
     const list = deal.listPrice === null || deal.listPrice === undefined || deal.listPrice === '' ? suggested : Math.max(0, num(deal.listPrice));
     const discount = Math.min(1, Math.max(0, num(deal.discount)));
     const final = r2(list * (1 - discount));                       // standard annual fee (after step-up in hybrid)
@@ -45,7 +49,7 @@
     // through tier, capture, list override or discount is an effective discount and routes for approval.
     const refTier = cfg.tiers.find(t => t.id === deal.refTier) || tier;
     const refFloor = refTier.floor === null ? tierFloor : Math.max(0, num(refTier.floor));
-    const reference = policy === 'lower' ? lowerFee : r2(Math.max(refFloor, base * Math.min(1, Math.max(0, num(deal.refCapture, cfg.defaultCapture)))));
+    const reference = policy === 'lower' ? lowerFee : r2(Math.max(refFloor, roundFee(base * Math.min(1, Math.max(0, num(deal.refCapture, cfg.defaultCapture))), cfg)));
     const effDiscount = Math.max(discount, suggested > 0 ? 1 - final / suggested : 0, reference > 0 ? 1 - final / reference : 0);
     const bands = cfg.approvalBands.slice().sort((a, b) => a.upTo - b.upTo);
     const band = bands.find(b => effDiscount <= b.upTo + 1e-9) || bands[bands.length - 1];
@@ -103,5 +107,5 @@
     });
   }
 
-  return { price, comparePolicies, portfolioPrice, LADDER, baseFor };
+  return { price, comparePolicies, portfolioPrice, LADDER, baseFor, roundFee, entryFeeFor };
 });

@@ -72,8 +72,7 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 21 | EBITDA vs plan and EV in customer outputs | Shown only after the customer confirms which spend is budgeted; the deal team can choose to show them earlier per scenario. Customers see the hybrid proposal (year-1 entry fee, step-up). No assumption that alternative hires are budgeted. (Recommended by Claude; accepted.) |
 | 22 | Audiences | Six: SMB, Enterprise, PE portfolio company, PE sponsor, Critical infrastructure, Channel. Each has its own template, lead metrics, investment page and proposal deck. |
 
-Open for Aaron:
-- Channel / OEM structures route to the top approver because the spec lists OEM / Distribution pricing as custom. Confirm, or set a floor (minimum Vorixs revenue) instead.
-- Hybrid entry fees are exact (e.g. $49,500, $207,671). Round to the nearest $1,000 or $5,000 in proposals?
-- PE sponsor fees are still per-company tier fees (no hybrid step-up at portfolio level). Should sponsor programs use the hybrid schedule too?
-- Infrastructure defaults that are illustrative: contribution margin on capacity (50%), operator compute and power spend, tenant pricing. Revenue per MW uses CBRE H2 2025 ($195.94/kW/month).
+| 23 | Channel / OEM approval | Toggle per deal (default in Pricing settings): always the top approver, or only when year-1 Vorixs revenue is below a minimum set for the deal. |
+| 24 | Fee rounding | Policy-computed fees (hybrid entry, lower policy, capture-based standard fee, ladder, reference price) round to the nearest $1,000. List overrides and negotiated discounts apply as entered. Setting: exact / $1,000 / $5,000. |
+| 25 | PE sponsor programs | Hybrid by default: each company pays a year-1 entry fee (lower-policy fee on its own modeled value, rounded), then its cohort fee from year 2. Toggle in Portfolio pricing. Steady-state EBITDA and EV use the cohort fee. |
+| 26 | Infrastructure figures | No real operator figures yet: samples stay illustrative and are labeled as such; revenue per MW uses CBRE H2 2025 ($195.94/kW/month). |

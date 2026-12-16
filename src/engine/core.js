@@ -427,6 +427,7 @@
     const cohorts = p.cohorts.map(c => {
       const s = fromArchetype(c.archetype, p.caseId, c.overrides || {});
       if (c.investment !== undefined && c.investment !== null && c.investment !== '') s.investment.annualFee = num(c.investment);
+      const has0 = v => v !== undefined && v !== null && v !== '';
       if (p.multiple !== undefined && p.multiple !== null && p.multiple !== '') s.finance.multiple = pos(p.multiple);
       if (p.budgetDefault) s.budgetDefault = p.budgetDefault;
       if (c.multiple !== undefined && c.multiple !== null && c.multiple !== '') s.finance.multiple = pos(c.multiple);
@@ -441,10 +442,12 @@
       const n = c.participating === true ? pos(c.count) : c.participating === false ? 0 : Math.min(pos(c.count), pos(c.participating));
       const has = v => v !== undefined && v !== null && v !== '';
       if (has(c.agents)) s.agents.current = pos(c.agents); if (has(c.compute)) s.compute.eligible = pos(c.compute); if (has(c.migration)) s.migration.total = pos(c.migration);
+      // Hybrid portfolio programs (decided 16 Dec): year-1 entry fee per company, stepping up to the cohort fee
+      if (p.hybrid && has0(c.entryFee) && pos(c.entryFee) < s.investment.annualFee) { s.investment.stepUpFee = s.investment.annualFee; s.investment.annualFee = pos(c.entryFee); s.investment.stepUpYear = Math.max(2, Math.round(num(p.stepUpYear, 2))); }
       const r = run(s), m = r.metrics;
       const eb = p.evBasis === 'y3' ? num(m.ebitdaY3) : p.evBasis === 'y5' ? num(m.ebitdaY5) : m.ebitda;
       return { id: c.id, label: c.label || LIB.archetypes[c.archetype].label, archetype: c.archetype, count: num(c.count), participating: c.participating, n, revenuePerCo: m.revenue, scaledRatio: m.revenue / arev,
-        perCo: m, investment: s.investment.annualFee, multiple: s.finance.multiple,
+        perCo: m, investment: has0(s.investment.stepUpFee) ? s.investment.stepUpFee : s.investment.annualFee, entryFee: has0(s.investment.stepUpFee) ? s.investment.annualFee : null, feeY1: r2(r.years[0].fee * n), modeled: r2(sum(r.allLines.filter(l => l.group !== 'Released capacity').map(l => l.annual))), multiple: s.finance.multiple,
         gross: r2(m.annualGross * n), oneTime: r2(m.oneTime * n), fee: r2(m.annualInvestment * n), ebitda: r2(eb * n), ev: r2(eb * pos(s.finance.multiple) * n), revenue: r2(m.revenue * n), recurring3: r2(m.threeYearRecurring * n),
         three: r2(m.threeYear * n), five: r2(num(m.fiveYear) * n), risk: r2(m.riskBenefit * n), pos: m.ebitda >= 0, avoidedFuture: r2(m.avoidedFuture * n), ebitdaVsAlt: r2(m.ebitdaVsAlt * n),
         pathB: r2(r.paths.B.incremental * n), pathC: r2(r.paths.C.incremental * n), oneB: r2(r.paths.B.oneTime * n), oneC: r2(r.paths.C.oneTime * n),
@@ -468,7 +471,7 @@
       paths: { B: r2(sum(cohorts.map(c => c.pathB))), C: r2(sum(cohorts.map(c => c.pathC))), oneB: r2(sum(cohorts.map(c => c.oneB))), oneC: r2(sum(cohorts.map(c => c.oneC))) },
       totals: {
         companies: r2(sum(cohorts.map(c => c.n))), gross: T('gross'), oneTime: T('oneTime'), arr: commOn ? comm.y1.arr : 0, vxArr: commOn ? comm.y1.vx : 0,
-        contribution: commC, fee: T('fee'), ebitda, avoidedFuture: T('avoidedFuture'), netVsAlt: r2(T('ebitdaVsAlt') + commC), marginBps: revenue ? ebitda / revenue * 10000 : null,
+        contribution: commC, fee: T('fee'), feeY1: T('feeY1'), ebitda, avoidedFuture: T('avoidedFuture'), netVsAlt: r2(T('ebitdaVsAlt') + commC), marginBps: revenue ? ebitda / revenue * 10000 : null,
         ev: r2(T('ev') + commC * multBase), three: r2(T('three') + commCum(3)), five: r2(T('five') + commCum(5)), risk: T('risk'), revenue,
         downstreamPartners: commCos
       },

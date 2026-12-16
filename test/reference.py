@@ -149,20 +149,22 @@ def model(s, basis):
            'paybackMonths': payback}
     return met, years, allL, [ovY(y) for y in range(1, Y + 1)]
 
+RF = D(1000)  # policy-computed fees round to the nearest $1,000
+def rf(x): return (max(D(0), x) / RF).quantize(D(1), rounding=ROUND_HALF_UP) * RF
 def price(allL, deal, ov):
     base_for = lambda tiers: sum((l[2] for l in allL if l[1] != 'rel' and l[3] in tiers), D(0))
     pol = deal.get('policy') or 'hybrid'
     tf = TIERS[deal['tier']]; tfloor = max(D(0), num(deal.get('customFloor'))) if tf is None else D(tf)
     cap = min(D(1), max(D(0), num(deal.get('capture'), '0.10')))
-    base = base_for(CONF[:2]); modeled = base_for(CONF); low = max(D(0), modeled * D('0.15'))
+    base = base_for(CONF[:2]); modeled = base_for(CONF); low = rf(max(D(0), modeled * D('0.15')))
     floor = D(0) if pol == 'lower' else tfloor
-    std = max(tfloor, base * cap); sugg = low if pol == 'lower' else std
-    ladder = [(max(D(0), base_for(CONF[:k]) * D('0.15')) if pol == 'lower' else max(tfloor, base_for(CONF[:k]) * cap)) for k in (1, 2, 3, 4)]
+    std = max(tfloor, rf(base * cap)); sugg = low if pol == 'lower' else std
+    ladder = [(rf(max(D(0), base_for(CONF[:k]) * D('0.15'))) if pol == 'lower' else max(tfloor, rf(base_for(CONF[:k]) * cap))) for k in (1, 2, 3, 4)]
     lst = sugg if deal.get('listPrice') in (None, '') else pos(deal['listPrice'])
     disc = c01(deal.get('discount')); final = lst * (1 - disc)
     entry = min(low, final) if pol == 'hybrid' else None
     rt = TIERS.get(deal.get('refTier') or deal['tier']); rfloor = tfloor if rt is None else D(rt)
-    ref = low if pol == 'lower' else max(rfloor, base * min(D(1), max(D(0), num(deal.get('refCapture'), '0.10'))))
+    ref = low if pol == 'lower' else max(rfloor, rf(base * min(D(1), max(D(0), num(deal.get('refCapture'), '0.10')))))
     eff = max(disc, (1 - final / sugg) if sugg > 0 else D(0), (1 - final / ref) if ref > 0 else D(0))
     band = next((b for b in BANDS if eff <= b[0] + D('1e-9')), BANDS[-1])
     below = final < floor - D('0.005')

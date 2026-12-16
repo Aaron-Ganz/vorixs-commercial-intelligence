@@ -56,7 +56,11 @@ function calcChannel() {
   const basis = d.commissionBasis || preset.basis || 'all';
   const cbase = basis === 'software' || basis === 'recurring' ? expected : expected;   // channel revenue is all recurring licensing
   const delivery = C.r2(r.metrics.vorixsY1 * Math.min(1, Math.max(0, C.num(d.deliveryPct, S.cfg.deliveryPct))));
-  r.price = { policy: 'custom', approver: top, final: r.metrics.vorixsY1, effDiscount: 0, needsApproval: true, esc: 0, term, commission: { preset, rate, basis, contracted: C.r2(cbase * rate), guaranteed: C.r2(guaranteed * rate) }, guaranteed, expected, delivery, net: C.r2(r.metrics.vorixsY1 - delivery - C.r2(r.metrics.vorixsY1 * rate)) };
+  // Approval rule (decided 16 Dec, toggle): 'always' routes every structure to the top approver; 'floor' only
+  // when year-1 Vorixs revenue falls below the minimum set for the deal.
+  const rule = d.channelRule || S.cfg.channelApproval || 'always', minRev = C.num(d.customFloor);
+  const below = rule === 'floor' && r.metrics.vorixsY1 < minRev - 0.005;
+  r.price = { policy: 'custom', rule, minRev, below, approver: top, final: r.metrics.vorixsY1, effDiscount: 0, needsApproval: rule === 'always' || below, esc: 0, term, commission: { preset, rate, basis, contracted: C.r2(cbase * rate), guaranteed: C.r2(guaranteed * rate) }, guaranteed, expected, delivery, net: C.r2(r.metrics.vorixsY1 - delivery - C.r2(r.metrics.vorixsY1 * rate)) };
   const c = S.ch.c;
   syncApproval(d, r.price, [c.licenseModel, c.revShare, c.unlimitedFee, c.minCommit, c.volumeThreshold, c.volumeDiscount, JSON.stringify(c.segments.map(x => [x.share, x.price, x.wholesale]))]);
   /*@/internal*/
@@ -104,7 +108,7 @@ MV.infra.overview = {
     const k = [['Operating savings', C.r2(L2('compute') + L2('secinfra') + L2('fte')), 'Compute, power, security infrastructure, staffing'], ['Recovered capacity contribution', L2('capacity'), 'Capacity resold, after margin'], ['Tenant security contribution', L2('tenant'), 'Upsell, after Vorixs wholesale and delivery'], ['Annual Vorixs investment', m.annualInvestment, y[0].fee !== m.annualInvestment ? 'Steady state; year 1 ' + money(y[0].fee) : 'Fee + support'], ['Annual net value', m.annualNet, 'Recurring, run-rate'], ['Three-year net value', m.threeYear, 'Includes one-time and ramp']];
     const kp = `<div class="kpis" style="margin-top:16px">${k.map(([l, v, s2], i) => `<div><span class="lab">${esc(l)}</span><b class="${i === 3 ? '' : v > 0 ? 'pos' : sgn(v)}">${esc(money(v))}</b><small>${esc(s2)}</small></div>`).join('')}</div>`;
     const bars = V.hbars(R.lines.filter(l => l.annual).map(l => ({ label: l.label, note: CONF[l.conf], value: l.annual })));
-    return hero + kp + pan('Who keeps the value', allocation(), { lab: 'Value allocation' }) + pan('Where the value comes from', bars, { lab: 'Annual recurring value, run-rate' }) +
+    return hero + kp + pan('Who keeps the value', allocation(), { lab: 'Value allocation' }) + pan('Where the value comes from', bars, { lab: 'Annual recurring value, run-rate', sub: 'Sample operator figures are illustrative until the operator’s own data replaces them. Revenue per MW is CBRE’s H2 2025 asking rate.' }) +
       pan('Five years of value', '<div class="chart" id="ch-inf"></div><p class="note">Recurring value ramps in year 1 (realization), grows with added capacity and tenant adoption, and is shown net of the Vorixs fee schedule.</p>', { lab: 'Cumulative' }) + flagList(R.flags);
   },
   draw() {
@@ -184,7 +188,9 @@ MV.channel.pricing = {
     /*@internal*/
     const cfg = S.cfg;
     return pan('Distribution deal terms', fld('Contract term', 'deal.term', { t: 'sel', num: 1, opts: [[1, '1 year'], [2, '2 years'], [3, '3 years'], [4, '4 years'], [5, '5 years']] }) + fld('Commission', 'deal.commission', { t: 'sel', opts: cfg.commissionPresets.map(p => [p.id, p.label + ' · ' + pct(p.rate)]) }) + fld('Commission rate override', 'deal.commissionRate', { t: 'pct', ph: 'Preset' }) + fld('Vorixs delivery cost (% of revenue)', 'deal.deliveryPct', { t: 'pct' }) +
-      '<p class="note">OEM and distribution pricing is custom under the spec, so every structure routes to the top approver. The wholesale fee, revenue share, minimum and volume terms are set in Overview → Commercial structure.</p>', { lab: 'Internal · not in customer sessions or exports' });
+      fld('Approval rule', 'deal.channelRule', { t: 'sel', re: 1, opts: [['always', 'Always top approver (custom pricing)'], ['floor', 'Only below a minimum Vorixs revenue']] }) +
+      ((S.deal.channelRule || S.cfg.channelApproval) === 'floor' ? fld('Minimum annual Vorixs revenue', 'deal.customFloor', { hint: 'Year-1 Vorixs fees below this need top approval' }) : '') +
+      '<p class="note">OEM and distribution pricing is custom under the spec. Choose whether every structure goes to the top approver or only those below a minimum. The wholesale fee, revenue share, minimum and volume terms are set in Overview → Commercial structure.</p>', { lab: 'Internal · not in customer sessions or exports' });
     /*@/internal*/
     /*@customer*/
     return pan('Commercial structure', '<p class="note" style="margin-top:0">The proposed structure is in Overview → Commercial structure.</p>');
@@ -196,7 +202,7 @@ MV.channel.pricing = {
     /*@internal*/
     const p = R.price, a = S.deal.approval;
     return pan('Vorixs economics', kv2([['Downstream ARR to Vorixs · year 1', m.vorixsY1], ['Downstream ARR to Vorixs · year 3', m.vorixsY3], ['Guaranteed over the term (minimum × ' + p.term + ' yrs)', p.guaranteed], ['Expected over the term', p.expected, 'tot'], ['Commission on expected contracted revenue (' + pct(p.commission.rate) + ', ' + p.commission.basis + ')', -p.commission.contracted], ['of which on the guaranteed minimum', -p.commission.guaranteed], ['Vorixs delivery cost · year 1', -p.delivery], ['Net to Vorixs · year 1', p.net, 'tot']]) + '<p class="note">Partner revenue is never counted as Vorixs revenue.</p>', { lab: 'Internal economics' }) +
-      pan('Approval', approvalBlock(a, '<p class="note">Custom distribution structure: ' + esc(p.approver) + ' approval. Until approved, customer outputs are marked DRAFT.</p>'), { lab: 'Discount governance' }) + cust;
+      pan('Approval', approvalBlock(a, '<p class="note">' + (p.rule === 'floor' ? (p.below ? `Year-1 Vorixs revenue ${esc(money(p.final))} is below the ${esc(money(p.minRev))} minimum: ${esc(p.approver)} approval.` : `Year-1 Vorixs revenue ${esc(money(p.final))} meets the ${esc(money(p.minRev))} minimum.`) : 'Custom distribution structure: ' + esc(p.approver) + ' approval.') + ' Until approved, customer outputs are marked DRAFT.</p>'), { lab: 'Discount governance' }) + cust;
     /*@/internal*/
     /*@customer*/
     return cust;

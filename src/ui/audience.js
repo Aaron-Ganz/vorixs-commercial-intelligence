@@ -18,7 +18,7 @@ const audOf = () => S.aud && AUD[S.aud] && AUD[S.aud].mode === S.mode ? S.aud : 
 function switchDeal(from, to) {
   if (from === to) return;
   S.deals = S.deals || {}; S.deals[from] = S.deal;
-  S.deal = S.deals[to] || (to === 'infra' ? newDeal('crit-infra', S.cfg) : to === 'channel' ? Object.assign(newDeal('msp', S.cfg), { commission: 'distribution', policy: 'floors' }) : to === 'enterprise' ? newDeal(S.ent.archetype, S.cfg) : S.deal);
+  S.deal = S.deals[to] || (to === 'infra' ? newDeal('crit-infra', S.cfg) : to === 'channel' ? Object.assign(newDeal('msp', S.cfg), { commission: 'distribution', policy: 'floors', channelRule: S.cfg.channelApproval || 'always' }) : to === 'enterprise' ? newDeal(S.ent.archetype, S.cfg) : S.deal);
 }
 /*@/internal*/
 /*@customer*/function switchDeal() { }/*@/customer*/

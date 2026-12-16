@@ -271,12 +271,13 @@ t('Portfolio: entered revenue scales economics only when asked', () => {
 console.log('Decisions round 3 (16 Dec 2026)');
 t('Hybrid: year-1 entry fee = 15% of modeled value, standard fee from year 2', () => {
   const r = C.run(C.fromArchetype('ent-software')); const p = K.price(r, deal({ policy: 'hybrid', escalator: 0 }), I);
-  assert.strictEqual(p.entryFee, Math.round(0.15 * p.modeled * 100) / 100); assert.strictEqual(p.final, 250000); assert.strictEqual(p.billing[0].fee, p.entryFee); assert.strictEqual(p.billing[1].fee, 250000);
+  assert.strictEqual(p.entryFee, Math.round(0.15 * p.modeled / 1000) * 1000); assert.strictEqual(p.entryFee, 50000); assert.strictEqual(p.final, 250000); assert.strictEqual(p.billing[0].fee, p.entryFee); assert.strictEqual(p.billing[1].fee, 250000);
   assert.ok(!p.needsApproval, 'policy-set entry fee needs no approval');
 });
 t('Lower policy: fee = 15% of modeled value; floors do not apply', () => {
   const r = C.run(C.fromArchetype('ent-software')); const p = K.price(r, deal({ policy: 'lower' }), I);
-  assert.strictEqual(p.final, Math.round(0.15 * 330000 * 100) / 100); assert.ok(!p.belowFloor);
+  assert.strictEqual(p.final, 50000); assert.ok(!p.belowFloor);
+  const raw = K.price(r, deal({ policy: 'lower' }), Object.assign({}, I, { feeRounding: 0 })); assert.strictEqual(raw.final, Math.round(0.15 * 330000 * 100) / 100);
 });
 t('All three policies compared side by side', () => {
   const r = C.run(C.fromArchetype('ent-software')); const c = K.comparePolicies(r, deal(), I);
@@ -365,6 +366,22 @@ t('Infrastructure: greenfield one-time, expansion scaling, hybrid step-up fee', 
   assert.strictEqual(r.rows[1].compute, r2x(150000 * 1.5)); assert.strictEqual(r.metrics.annualInvestment, 500000);
 });
 function r2x(x) { return C.r2(x); }
+
+console.log('\nDecisions round 5 (16 Dec 2026)');
+t('Policy-computed fees round to the nearest $1,000; list overrides and discounts do not', () => {
+  const r = C.run(C.fromArchetype('growth-saas')); const p = K.price(r, deal({ policy: 'hybrid' }), I);
+  assert.strictEqual(p.entryFee % 1000, 0); assert.strictEqual(K.roundFee(15150, I), 15000); assert.strictEqual(K.roundFee(49500, I), 50000); assert.strictEqual(K.roundFee(207670.58, I), 208000);
+  const q = K.price(r, deal({ policy: 'floors', listPrice: 123456.78 }), I); assert.strictEqual(q.final, 123456.78);
+});
+t('PE hybrid: each company pays the entry fee in year 1, the cohort fee from year 2', () => {
+  const coh = [{ id: 'a', archetype: 'ent-software', count: 4, participating: true, entryFee: 50000 }];
+  const h = C.portfolio({ caseId: 'base', cohorts: coh, commercialization: {}, multiple: 12, hybrid: true });
+  const f = C.portfolio({ caseId: 'base', cohorts: coh, commercialization: {}, multiple: 12, hybrid: false });
+  const c = h.cohorts[0]; assert.strictEqual(c.investment, 250000); assert.strictEqual(c.entryFee, 50000); assert.strictEqual(h.totals.feeY1, 200000); assert.strictEqual(h.totals.fee, f.totals.fee);
+  assert.strictEqual(h.totals.ebitda, f.totals.ebitda, 'steady-state EBITDA unchanged'); assert.ok(h.totals.three > f.totals.three, 'year-1 saving flows to three-year value');
+  const s = C.fromArchetype('ent-software'); Object.assign(s.investment, { annualFee: 50000, stepUpFee: 250000, stepUpYear: 2 }); s.finance.multiple = 12;
+  assert.strictEqual(c.three, C.r2(C.run(s).metrics.threeYear * 4));
+});
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

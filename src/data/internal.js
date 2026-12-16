@@ -15,6 +15,8 @@
     archetypeTier: { 'growth-saas': 'foundation', 'midmarket-saas': 'enterprise', 'ent-software': 'universal-ent', 'ai-native': 'universal-ent', 'health-tech': 'enterprise', 'health-svcs': 'universal-ent', 'fin-services': 'universal-ent', 'large-ent': 'universal-group', 'crit-infra': 'crit-infra', 'msp': 'oem' },
     pricingPolicy: 'hybrid',       // decided 16 Dec 2026: hybrid default; floors and lower switchable per deal
     lowerCapture: 0.15,            // lower policy / hybrid entry: share of modeled recurring value
+    feeRounding: 1000,             // policy-computed fees round to the nearest $1,000 (decided 16 Dec)
+    channelApproval: 'always',     // channel / OEM: 'always' top approver, or 'floor' (below a minimum Vorixs revenue)
     lowerMinimum: 0,               // review: minimum annual fee under the lower policy
     stepUpYear: 2,                 // hybrid: standard fee applies from this contract year, after the evaluation validates value
     captureOptions: [0.05, 0.10, 0.15],
