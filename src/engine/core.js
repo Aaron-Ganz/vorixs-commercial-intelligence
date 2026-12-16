@@ -10,6 +10,8 @@
   const num = (x, d = 0) => (x === null || x === undefined || x === '' || isNaN(Number(x))) ? d : Number(x);
   const sum = a => a.reduce((s, x) => s + num(x), 0);
   const clone = o => JSON.parse(JSON.stringify(o));
+  const c01 = x => Math.min(1, Math.max(0, num(x)));
+  const pos = x => Math.max(0, num(x));
   const CONF_ORDER = ['measured', 'confirmed', 'published', 'illustrative'];
   const lowestConf = (...c) => c.filter(Boolean).reduce((a, b) => CONF_ORDER.indexOf(b) > CONF_ORDER.indexOf(a) ? b : a, 'measured');
 
@@ -35,8 +37,8 @@
       caseId,
       customer: { name: '', industry: a.label, revenue: a.revenue, ebitda: null, employees: null },
       modules: { migration: true, compute: true, secops: true, risk: false, revenue: false },
-      realizationY1: 0.5,          // REVIEW: year-1 benefit realization (ramp) — not set by spec
-      existingStack: null,         // optional; same in every path
+      realizationY1: 0.5,          /* REVIEW: year-1 benefit realization (ramp), not set by spec */
+      existingStack: null,         /* optional; same in every path */
       migration: {
         method: 'total', total: a.migration, totalAvoid: c.migAvoid, totalKind: 'opex', timingMonth: 12, conf: 'illustrative',
         items: defaultMigrationItems(caseId)
@@ -89,9 +91,9 @@
   function migration(m) {
     let lines;
     if (m.method === 'total') {
-      lines = [{ id: 'total', label: 'Total scoped migration budget', baseline: num(m.total), avoid: num(m.totalAvoid), kind: m.totalKind || 'opex', conf: m.conf }];
+      lines = [{ id: 'total', label: 'Total scoped migration budget', baseline: pos(m.total), avoid: c01(m.totalAvoid), kind: m.totalKind || 'opex', conf: m.conf }];
     } else {
-      lines = (m.items || []).map(i => ({ id: i.id, label: i.label, baseline: num(i.qty) * num(i.unitCost), avoid: num(i.avoid), kind: i.kind, conf: i.conf, qty: i.qty, unitCost: i.unitCost }));
+      lines = (m.items || []).map(i => ({ id: i.id, label: i.label, baseline: pos(i.qty) * pos(i.unitCost), avoid: c01(i.avoid), kind: i.kind, conf: i.conf, qty: i.qty, unitCost: i.unitCost }));
     }
     lines.forEach(l => { l.avoided = r2(l.baseline * l.avoid); l.remaining = r2(l.baseline - l.avoided); });
     const by = k => r2(sum(lines.filter(l => l.kind === k).map(l => l.avoided)));
@@ -114,8 +116,8 @@
       savings = r2(altIncremental - vxIncremental);
       recon = [['Alternative cryptographic processing', altIncremental], ['− Vorixs cryptographic processing', vxIncremental], ['= annual compute savings', savings]];
     } else {
-      altIncremental = r2(num(c.eligible) * num(c.affected) * num(c.altOverhead));
-      savings = r2(altIncremental * num(c.avoidable));
+      altIncremental = r2(pos(c.eligible) * c01(c.affected) * pos(c.altOverhead));
+      savings = r2(altIncremental * c01(c.avoidable));
       vxIncremental = r2(altIncremental - savings);
       recon = [['Eligible compute', num(c.eligible)], ['× affected share', num(c.affected)], ['× alternative overhead', num(c.altOverhead)], ['= alternative incremental compute', altIncremental], ['× avoidable overhead', num(c.avoidable)], ['= annual compute savings', savings]];
     }
@@ -129,10 +131,10 @@
     for (let y = 1; y <= years; y++) {
       if (y > 1) pop = pop * (1 + num(a.growth));
       const perAgent = r2(pop * num(a.price));
-      let negotiated = r2(perAgent * (1 - num(a.listDiscount)));
+      let negotiated = r2(perAgent * (1 - c01(a.listDiscount)));
       if (a.cap !== null && a.cap !== '' && a.cap !== undefined) negotiated = Math.min(negotiated, num(a.cap));
       const alt = a.basis === 'per-agent' ? perAgent : negotiated;
-      const residual = r2(alt * (1 - num(a.avoidable)));
+      const residual = r2(alt * (1 - c01(a.avoidable)));
       const license = r2(num(fee) * Math.pow(1 + num(escalator), y - 1));
       rows.push({ year: y, agents: Math.round(pop), perAgent, negotiated, alt, residual, license, vorixs: r2(license + residual), avoided: r2(alt - residual), net: r2(alt - license - residual) });
     }
@@ -143,20 +145,20 @@
   /* ---------- Module C — security operations ---------- */
   function secops(s, agentYear1) {
     const so = s.secops;
-    const avoidedFte = Math.min(num(so.fteAvoided), num(so.fteAltRequired));
+    const avoidedFte = Math.max(0, Math.min(num(so.fteAvoided), pos(so.fteAltRequired)));
     const fteSavings = r2(avoidedFte * num(so.fteCost));
     const ad = so.admin;
     const adminCost = r2(num(ad.events) * num(ad.manualRate) * num(ad.minutes) / 60 * num(ad.hourly));
-    const adminReleased = ad.enabled ? r2(adminCost * num(ad.eliminated)) : 0;
+    const adminReleased = ad.enabled ? r2(adminCost * c01(ad.eliminated)) : 0;
     const tooling = (so.tooling || []).map(t => {
       const amt = num(t.amount);
-      const avoidable = (t.status === 'avoid' || t.status === 'retire') ? num(t.avoid) : 0;
+      const avoidable = (t.status === 'avoid' || t.status === 'retire') ? c01(t.avoid) : 0;
       const sav = r2(amt * avoidable);
       const ret = t.status === 'retire';
       return Object.assign({}, t, { pathB: ret ? 0 : amt, pathC: ret ? 0 : r2(amt - sav), retiredFromExisting: ret ? sav : 0, savings: sav });
     });
     if (s.agents.enabled && agentYear1) {
-      tooling.unshift({ id: 'agent-model', label: 'Agent identity and authorization (agent growth model)', group: 'agent-identity', amount: agentYear1.alt, status: 'avoid', avoid: num(s.agents.avoidable), conf: s.agents.conf, pathB: agentYear1.alt, pathC: agentYear1.residual, retiredFromExisting: 0, savings: agentYear1.avoided, derived: true });
+      tooling.unshift({ id: 'agent-model', label: 'Agent identity and authorization (agent growth model)', group: 'agent-identity', amount: agentYear1.alt, status: 'avoid', avoid: c01(s.agents.avoidable), conf: lowestConf(s.agents.conf, s.agents.avoidConf || 'illustrative'), pathB: agentYear1.alt, pathC: agentYear1.residual, retiredFromExisting: 0, savings: agentYear1.avoided, derived: true });
     }
     return {
       avoidedFte, fteSavings, fteAltCost: r2(num(so.fteAltRequired) * num(so.fteCost)), fteResidualCost: r2((num(so.fteAltRequired) - avoidedFte) * num(so.fteCost)),
@@ -183,7 +185,7 @@
     const rows = [];
     for (let y = 1; y <= years; y++) {
       const addressable = num(d.addressable) * Math.pow(1 + num(d.growth), y - 1) + num(d.acqPerYear) * (y - 1);
-      const adopting = addressable * num(d.eligible === undefined ? 1 : d.eligible) * num(d.adoption) * num(ramp[y - 1] === undefined ? 1 : ramp[y - 1]);
+      const adopting = pos(addressable) * c01(d.eligible === undefined ? 1 : d.eligible) * c01(d.adoption) * num(ramp[y - 1] === undefined ? 1 : ramp[y - 1]);
       const arr = r2(adopting * num(d.price));
       const vx = r2(adopting * num(d.wholesale));
       const delivery = d.marginMode === 'margin' ? 0 : r2(adopting * num(d.delivery));
@@ -195,8 +197,9 @@
   }
 
   /* ---------- Consolidation ---------- */
-  function run(sIn) {
+  function run(sIn, opt = {}) {
     const s = clone(sIn);
+    const inB = c => !opt.basis || opt.basis.includes(c);
     const Y = num(s.finance.years, 5);
     const inv = s.investment;
     const fee1 = num(inv.annualFee);
@@ -208,7 +211,19 @@
     const curve = s.agents.enabled ? agentCurve(s.agents, fee1, inv.escalator, Math.max(Y, 5)) : null;
     const sec = M.secops ? secops(s, curve && curve[0]) : null;
     const rk = risk(s.risk);
-    const dist = M.revenue ? distribution(s.revenue, Y, ramp(s, Y)) : null;
+    const dist = M.revenue ? distribution(s.revenue, Y) : null;            // run-rate (unramped)
+    const distY = M.revenue ? distribution(s.revenue, Y, ramp(s, Y)) : null; // year-by-year (ramped)
+    // Overlap enforcement (spec §17): unexplained overlaps keep only the largest item in each set
+    const preFlags = overlapFlags(s, sec, dist);
+    if (sec) {
+      preFlags.filter(f => !f.resolved).forEach(f => {
+        if (f.id === 'ov-fte-hours') { sec.adminCash = 0; return; }
+        const set = OVERLAP_SETS.find(x => 'ov-' + x.id === f.id); if (!set) return;
+        const hit = sec.tooling.filter(t => t.savings > 0 && set.groups.includes(t.group)).sort((a, b) => b.savings - a.savings);
+        hit.slice(1).forEach(t => { t.excluded = true; t.savings = 0; t.retiredFromExisting = 0; t.pathC = t.pathB; });
+      });
+      sec.toolingSavings = r2(sum(sec.tooling.map(t => t.savings)));
+    }
 
     // Value lines (run-rate, fully realized) with confidence — basis for allocation and pricing
     const co = s.confOverrides || {};
@@ -221,9 +236,12 @@
     }
     if (dist) lines.push({ id: 'contribution', label: 'Incremental contribution profit', group: 'Contribution profit', annual: dist.y1.contribution, conf: co.contribution || dist.conf, cash: true });
 
+    const allLines = lines.map(l => Object.assign({}, l));
+    lines.forEach(l => { if (!inB(l.conf)) { l.filtered = true; l.annual = 0; } });
+    const keep = id => { const l = lines.find(x => x.id === id); return l ? !l.filtered : true; };
     const op = lines.filter(l => l.group === 'Operating savings');
     const annualGross = r2(sum(op.map(l => l.annual)));
-    const contribution = dist ? dist.y1.contribution : 0;
+    const contribution = dist && keep('contribution') ? dist.y1.contribution : 0;
     const support = num(inv.support);
     const annualInvestment = r2(fee1 + support);
     const annualNet = r2(annualGross + contribution - annualInvestment);
@@ -233,16 +251,18 @@
     const rp = ramp(s, Y);
     const years = [];
     const compGrowth = num(s.compute.growth);
-    const timingYear = Math.max(1, Math.ceil(num(s.migration.timingMonth, 12) / 12));
+    const tm = Math.min(Y * 12, Math.max(1, Math.round(num(s.migration.timingMonth, 12) || 12)));
+    const timingYear = Math.ceil(tm / 12);
     for (let y = 1; y <= Y; y++) {
       const r = rp[y - 1];
-      const compute_ = cmp ? r2(cmp.savings * Math.pow(1 + compGrowth, y - 1) * r) : 0;
-      const fte_ = sec ? r2(sec.fteSavings * r) : 0;
-      const agent_ = sec && curve ? r2(curve[y - 1].avoided * r) : 0;
-      const tool_ = sec ? r2(sum(sec.tooling.filter(t => !t.derived).map(t => t.savings)) * r) : 0;
-      const admin_ = sec ? r2(sec.adminCash * r) : 0;
+      const compute_ = cmp && keep('compute') ? r2(cmp.savings * Math.pow(1 + compGrowth, y - 1) * r) : 0;
+      const fte_ = sec && keep('fte') ? r2(sec.fteSavings * r) : 0;
+      const agentT = sec && sec.tooling.find(t => t.derived);
+      const agent_ = agentT && curve && keep('tool-agent-model') && !agentT.excluded ? r2(curve[y - 1].avoided * r) : 0;
+      const tool_ = sec ? r2(sum(sec.tooling.filter(t => !t.derived && keep('tool-' + t.id)).map(t => t.savings)) * r) : 0;
+      const admin_ = sec && keep('admin') ? r2(sec.adminCash * r) : 0;
       const gross = r2(compute_ + fte_ + agent_ + tool_ + admin_);
-      const contrib = dist ? dist.rows[y - 1].contribution : 0;
+      const contrib = distY && keep('contribution') ? distY.rows[y - 1].contribution : 0;
       const one = y === timingYear ? oneTime : 0;
       const fee = r2(fee1 * Math.pow(1 + num(inv.escalator), y - 1));
       const invest = r2(fee + support + (y === 1 ? implementation : 0));
@@ -255,16 +275,19 @@
     const d = num(s.finance.discountRate);
     const npv = r2(sum(years.map(y => y.net / Math.pow(1 + d, y.year))));
 
-    // Payback (monthly): fee paid annually in advance; implementation month 1; one-time at timing month
-    let paybackMonths = null, bal = 0;
+    // Payback (monthly): fee paid annually in advance; implementation month 1; one-time at timing month.
+    // Reported only if the cumulative balance stays non-negative through the horizon.
+    let paybackMonths = null, bal = 0, lastNeg = 0;
+    const totInv = sum(years.map(y => y.investment));
     for (let m = 1; m <= Y * 12; m++) {
       const y = years[Math.ceil(m / 12) - 1];
       if ((m - 1) % 12 === 0) bal -= y.fee + y.support;
       if (m === 1) bal -= implementation;
       bal += (y.gross + y.contribution) / 12;
-      if (m === num(s.migration.timingMonth, 12)) bal += oneTime;
-      if (bal >= 0 && paybackMonths === null) paybackMonths = m;
+      if (m === tm) bal += oneTime;
+      if (bal < -0.005) lastNeg = m;
     }
+    if (totInv > 0 && bal >= -0.005) paybackMonths = Math.min(Y * 12, lastNeg + 1);
 
     // EBITDA: recurring cash savings + contribution − Vorixs recurring investment.
     // Excludes one-time avoided spend, avoided CapEx, risk-adjusted benefit and non-cash released capacity.
@@ -282,28 +305,28 @@
     const incB = r2(sum(Object.values(B))), incC = r2(sum(Object.values(C)));
     const paths = {
       existing, retired,
-      A: { recurring: existing, incremental: 0, oneTime: 0, exposure: rk.baseline },
+      A: { recurring: existing, incremental: 0, oneTime: 0, exposure: s.modules.risk ? rk.baseline : null },
       B: Object.assign({ incremental: incB, recurring: existing === null ? null : r2(existing + incB), oneTime: mig ? mig.baseline : 0 }, { parts: B }),
       C: Object.assign({ incremental: r2(incC - retired), recurring: existing === null ? null : r2(existing - retired + incC), oneTime: r2((mig ? mig.remaining + mig.deferred : 0) + implementation) }, { parts: C }),
       savingsBvsC: r2(incB - (incC - retired))
     };
 
     // Confidence breakdown of recurring customer value (operating savings + contribution)
-    const valueLines = lines.filter(l => l.group !== 'Released capacity');
+    const valueLines = allLines.filter(l => l.group !== 'Released capacity');
     const byConf = {}; CONF_ORDER.forEach(c => byConf[c] = r2(sum(valueLines.filter(l => l.conf === c).map(l => l.annual))));
 
-    const flags = overlapFlags(s, sec, dist);
+    const flags = preFlags;
 
     return {
-      scenario: s, mig, cmp, sec, risk: rk, dist, curve, lines, years, paths, flags, byConf,
+      scenario: s, mig, cmp, sec, risk: rk, dist, distY, curve, lines, allLines, years, paths, flags, byConf, basis: opt.basis || null,
       implementation,
       metrics: {
         annualGross, oneTime, contribution, annualInvestment, annualNet,
-        threeYear: cumN(3), fiveYear: cumN(Math.min(5, Y)), firstYear: cumN(1),
+        threeYear: cumN(Math.min(3, Y)), fiveYear: Y >= 5 ? cumN(5) : null, firstYear: cumN(1),
         roi3: invN(3) ? r2(cumN(3) / invN(3)) : null, npv, paybackMonths,
         ebitda, marginBps, ev, revenue,
         customerValue: r2(annualGross + contribution), retainedShare: (annualGross + contribution) > 0 ? r2((annualGross + contribution - annualInvestment) / (annualGross + contribution)) : null,
-        riskBenefit: rk.benefit, released: sec ? r2(sec.adminReleased - sec.adminCash) : 0,
+        riskBenefit: s.modules.risk ? rk.benefit : 0, released: sec ? r2(sec.adminReleased - sec.adminCash) : 0,
         breakEvenSavings: annualInvestment
       },
       recon: {
@@ -355,16 +378,17 @@
       if (c.multiple) s.finance.multiple = num(c.multiple);
       if (p.realizationY1 !== undefined) s.realizationY1 = p.realizationY1;
       if (p.escalator !== undefined) s.investment.escalator = p.escalator;
+      if (p.risk && p.risk.enabled) s.modules.risk = true;
       const r = run(s);
-      const n = c.participating === true ? num(c.count) : c.participating === false ? 0 : Math.min(num(c.count), num(c.participating));
+      const n = c.participating === true ? pos(c.count) : c.participating === false ? 0 : Math.min(pos(c.count), pos(c.participating));
       const m = r.metrics;
       return { id: c.id, label: c.label || LIB.archetypes[c.archetype].label, archetype: c.archetype, count: num(c.count), participating: c.participating, n,
         perCo: m, investment: s.investment.annualFee, multiple: s.finance.multiple,
         gross: r2(m.annualGross * n), oneTime: r2(m.oneTime * n), fee: r2(m.annualInvestment * n), ebitda: r2(m.ebitda * n), ev: r2(m.ev * n), revenue: r2(m.revenue * n),
-        three: r2(m.threeYear * n), five: r2(m.fiveYear * n), risk: r2(m.riskBenefit * n), pos: m.ebitda >= 0 };
+        three: r2(m.threeYear * n), five: r2(num(m.fiveYear) * n), risk: r2(m.riskBenefit * n), pos: m.ebitda >= 0 };
     });
     const cm = p.commercialization || {};
-    const commCos = num(cm.companies);
+    const commCos = p.models && p.models.commercial === false ? 0 : pos(cm.companies);
     const comm = distribution({ addressable: commCos * num(cm.addressable), adoption: cm.adoption, price: cm.price, wholesale: cm.wholesale, delivery: cm.delivery, marginMode: 'explicit', eligible: 1, growth: num(cm.growth), acqPerYear: num(cm.acqPerYear), conf: 'illustrative' }, 5);
     const commOn = commCos > 0;
     const commC = commOn ? comm.y1.contribution : 0;

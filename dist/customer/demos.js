@@ -1,5 +1,4 @@
-/* Nonconfidential demonstration scenarios. Hypothetical cohort mixes and profiles —
-   not actual portfolio compositions or customer financial data (spec §13–15). */
+
 (function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(); else root.VXDemos = f(); })(this, function () {
   const cohort = (id, archetype, count, extra = {}) => Object.assign({ id, archetype, count, participating: true }, extra);
   return {

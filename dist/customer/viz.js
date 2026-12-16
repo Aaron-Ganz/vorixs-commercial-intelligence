@@ -1,4 +1,4 @@
-/* Formatting + SVG/HTML charts in the Vorixs palette. No dependencies. */
+
 (function (root) {
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n = x => (x === null || x === undefined || x === '' || isNaN(Number(x))) ? null : Number(x);

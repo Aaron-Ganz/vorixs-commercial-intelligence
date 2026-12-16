@@ -33,3 +33,10 @@ Decisions are made by Aaron Ganz (finance lead). Items the spec does not settle 
 
 - Do newly created agents inherit Vorixs protection automatically, or does each need activation? (configurable)
 - Methodology, hardware and configuration behind the 30%-faster-than-AES-256 and ~11 μs/packet benchmarks.
+
+## QA review — 16 Dec 2026
+
+An independent QA pass re-performed every worked example in the spec (all matched) and found 17 defects. Fixed and covered by regression tests (48 tests total):
+run-rate contribution cut by the ramp; list-price overrides skipping approval; undisclosed risk reaching customer exports; payback reported before the balance stayed positive; unexplained overlaps still counted; agent savings mislabeled as published; rollout over-allocation; commercialization checkbox not modeled; year table missing rows; stale migration budget display; blank-input display; unbounded inputs; below-floor approver not following bands; 5-year value on a 3-year horizon; list price labeled "negotiated"; summary wording; internal comments in the customer bundle.
+Also added: the validated / confirmed / all-modeled display basis now drives every figure and export; self-approval is blocked except for the owner in the preview.
+Still open (P1): compute methods C and D, infrastructure and channel modes, monthly periods, customer retention, distribution break-even, decimal.js, server-side roles.

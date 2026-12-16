@@ -1,7 +1,4 @@
-/* Vorixs Commercial Intelligence — shared reference library (customer-safe).
-   Every figure is editable in the app. Classifications follow spec §4:
-   published | research | vorixs | customer | evaluation | illustrative.
-   Published prices must be verified before external use (status "Pending verification"). */
+
 (function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(); else root.VXLib = f(); })(this, function () {
 
   const CASES = ['conservative', 'base', 'upside'];

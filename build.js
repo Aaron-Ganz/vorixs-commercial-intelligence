@@ -14,12 +14,12 @@ function strip(text, target) {
 for (const t of ['internal', 'customer']) {
   const dir = path.join(OUT, t); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'index.html'), strip(fs.readFileSync(path.join(SRC, 'index.html'), 'utf8'), t));
-  for (const f of files[t]) fs.writeFileSync(path.join(dir, path.basename(f)), strip(fs.readFileSync(path.join(SRC, f), 'utf8'), t));
+  for (const f of files[t]) { let txt = strip(fs.readFileSync(path.join(SRC, f), 'utf8'), t); if (t === 'customer') txt = txt.replace(/\/\*[\s\S]*?\*\//g, ''); fs.writeFileSync(path.join(dir, path.basename(f)), txt); }
 }
 // Leak check: internal identifiers and data must not appear anywhere in the customer bundle
-const banned = ['VXInternal', 'VXCommercial', 'commissionPresets', 'approvalBands', 'belowFloor', 'S.deal', 'S.cfg', 'Universal Enterprise', 'Strategic Portfolio', 'valueCaptured', 'pricingBaseTiers', 'archetypeTier', 'Commission', 'Approval', '@internal', '@customer', '__BUILD__'];
+const banned = ['VXInternal', 'VXCommercial', 'commissionPresets', 'approvalBands', 'belowFloor', 'S.deal', 'S.cfg', 'Universal Enterprise', 'Strategic Portfolio', 'valueCaptured', 'pricingBaseTiers', 'archetypeTier', 'Commission', 'Approval', 'REVIEW', 'floor', 'capture', 'commission', 'pricing base', '@internal', '@customer', '__BUILD__'];
 const cdir = path.join(OUT, 'customer'); let leaks = [];
-for (const f of fs.readdirSync(cdir)) { const txt = fs.readFileSync(path.join(cdir, f), 'utf8'); banned.forEach(b => { if (txt.includes(b)) leaks.push(f + ': ' + b); }); }
+for (const f of fs.readdirSync(cdir)) { const txt = fs.readFileSync(path.join(cdir, f), 'utf8').replace(/Math\.floor/g, ''); banned.forEach(b => { if (txt.includes(b)) leaks.push(f + ': ' + b); }); }
 const idir = path.join(OUT, 'internal');
 for (const f of fs.readdirSync(idir)) { const txt = fs.readFileSync(path.join(idir, f), 'utf8'); ['@internal', '@customer', '__BUILD__'].forEach(b => { if (txt.includes(b)) leaks.push('internal ' + f + ': marker ' + b); }); }
 if (leaks.length) { console.error('LEAK CHECK FAILED\n' + leaks.join('\n')); process.exit(1); }

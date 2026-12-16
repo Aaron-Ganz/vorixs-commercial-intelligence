@@ -13,7 +13,7 @@
   // Recurring value eligible for pricing: operating savings + contribution profit.
   // Excludes risk-adjusted benefit, released (non-cash) capacity and one-time avoided spend.
   function baseFor(result, tiers, cfg) {
-    let b = result.lines.filter(l => l.group !== 'Released capacity' && tiers.includes(l.conf)).reduce((s, l) => s + l.annual, 0);
+    let b = (result.allLines || result.lines).filter(l => l.group !== 'Released capacity' && tiers.includes(l.conf)).reduce((s, l) => s + l.annual, 0);
     if (cfg.oneTimeInBase && result.mig) b += result.mig.avoided / Math.max(1, num(cfg.oneTimeYears, 3));
     return r2(b);
   }
@@ -22,18 +22,21 @@
     const tier = cfg.tiers.find(t => t.id === deal.tier) || cfg.tiers[0];
     const floor = tier.floor === null ? num(deal.customFloor) : tier.floor;
     const capture = num(deal.capture, cfg.defaultCapture);
-    const base = baseFor(result, cfg.pricingBaseTiers, cfg);
+    const base = baseFor(result, cfg.pricingBaseTiers, cfg); // result must be unfiltered (all confidence tiers)
     const suggested = r2(Math.max(floor, base * capture));
     const ladder = LADDER.map(L => { const b = baseFor(result, L.tiers, cfg); return { id: L.id, label: L.label, base: b, fee: r2(Math.max(floor, b * capture)), floorBinds: b * capture <= floor }; });
     const list = deal.listPrice === null || deal.listPrice === undefined || deal.listPrice === '' ? suggested : num(deal.listPrice);
-    const discount = num(deal.discount);
+    const discount = Math.min(1, Math.max(0, num(deal.discount)));
     const final = r2(list * (1 - discount));
-    // Approval: highest band the discount falls into; below-floor always escalates
+    // Approval on the effective discount vs the suggested fee (catches list-price overrides);
+    // below-floor always escalates to the top band's approver unless one is set explicitly
+    const effDiscount = suggested > 0 ? Math.max(discount, 1 - final / suggested) : discount;
     const bands = cfg.approvalBands.slice().sort((a, b) => a.upTo - b.upTo);
-    let band = bands.find(b => discount <= b.upTo + 1e-9) || bands[bands.length - 1];
+    const band = bands.find(b => effDiscount <= b.upTo + 1e-9) || bands[bands.length - 1];
     const belowFloor = final < floor - 0.005;
-    const approver = belowFloor ? cfg.belowFloorApprover : (discount > 0 ? band.approver : null);
-    const needsApproval = belowFloor || discount > 0;
+    const top = bands[bands.length - 1].approver;
+    const approver = belowFloor ? (cfg.belowFloorApprover || top) : (effDiscount > 1e-9 ? band.approver : null);
+    const needsApproval = belowFloor || effDiscount > 1e-9;
     // Contract economics
     const esc = num(deal.escalator, cfg.escalator);
     const term = num(deal.term, cfg.termYears);
@@ -54,7 +57,7 @@
     const commissionAnnual = r2(acv * rate);
     const customerValue = result.metrics.customerValue;
     return {
-      tier, floor, capture, base, suggested, ladder, list, discount, final, belowFloor, approver, needsApproval,
+      tier, floor, capture, base, suggested, ladder, list, discount, effDiscount, final, belowFloor, approver, needsApproval,
       acv, tcv, billing, delivery, gm, commission: { preset, rate, contracted: commissionContracted, collected: commissionCollected, annual: commissionAnnual, basis: cfg.commissionBasis },
       netContribution: r2(acv - delivery - commissionAnnual),
       valueCaptured: customerValue > 0 ? r2(final / customerValue) : null,

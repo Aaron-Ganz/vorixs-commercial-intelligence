@@ -181,5 +181,54 @@ t('Non-participating cohort contributes nothing', () => {
   const pf = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization }); assert.strictEqual(pf.totals.companies, 12); assert.strictEqual(pf.cohorts[0].ebitda, 0);
 });
 
+console.log('QA regressions (16 Dec 2026 review)');
+t('QA#1 run-rate contribution is not cut by year-1 ramp (Titan $1M via run())', () => {
+  const s = C.fromArchetype('msp'); s.modules = { migration: false, compute: false, secops: false, risk: false, revenue: true }; s.agents.enabled = false; Object.assign(s.revenue, D.titan); s.revenue.conf = 'confirmed';
+  const r = C.run(s); assert.strictEqual(r.metrics.contribution, 1e6); assert.strictEqual(r.years[0].contribution, 500000); assert.strictEqual(r.years[1].contribution, 1e6);
+  assert.strictEqual(K.price(r, deal({ tier: 'oem', customFloor: 0 }), I).base, 1e6);
+});
+t('QA#2 list-price override below suggested routes for approval', () => {
+  const s = C.fromArchetype('ent-software'); s.secops.tooling = [{ id: 'x', label: 'x', group: 'g', amount: 4e6, status: 'avoid', avoid: 1, conf: 'confirmed' }];
+  const p = K.price(C.run(s), deal({ listPrice: 260000, discount: 0 }), I); assert.ok(p.needsApproval); assert.ok(Math.abs(p.effDiscount - 0.35) < 1e-9); assert.strictEqual(p.approver, 'CEO');
+});
+t('QA#3 risk benefit is zero in metrics unless the module is on; Path A exposure hidden', () => {
+  const r = C.run(C.fromArchetype('ent-software')); assert.strictEqual(r.metrics.riskBenefit, 0); assert.strictEqual(r.paths.A.exposure, null);
+  const ta = D.portfolios.find(p => p.id === 'ta'); assert.strictEqual(C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization }).totals.risk, 0);
+});
+t('QA#4 payback only when the cumulative balance stays positive', () => {
+  const s = C.fromArchetype('ent-software'); s.modules = { migration: true, compute: false, secops: false, risk: false, revenue: false }; s.agents.enabled = false;
+  s.migration.total = 1e6; s.migration.totalAvoid = 0.5; s.migration.timingMonth = 6; s.investment.annualFee = 300000; s.investment.implHours = 0;
+  assert.strictEqual(C.run(s).metrics.paybackMonths, null);
+  const e = C.fromArchetype('ent-software'); e.modules = { migration: false, compute: false, secops: false, risk: false, revenue: false }; e.agents.enabled = false; e.investment.annualFee = 0; e.investment.implHours = 0;
+  assert.strictEqual(C.run(e).metrics.paybackMonths, null, 'empty model has no payback');
+});
+t('QA#5 unexplained overlap counts only the largest item; explanation restores both', () => {
+  const s = C.fromArchetype('ent-software'); s.secops.tooling.push({ id: 'w', label: 'Workload identity', group: 'agent-identity', amount: 240000, status: 'avoid', avoid: 0.25, conf: 'illustrative' });
+  const a = C.run(s); assert.ok(a.sec.tooling.find(t => t.id === 'w').excluded);
+  s.overlapNotes['ov-identity'] = 'Workloads are non-agent services, separate population'; const b = C.run(s);
+  assert.ok(Math.abs(b.metrics.annualGross - a.metrics.annualGross - 60000) < 0.01);
+});
+t('QA#6 agent savings confidence is the lower of price and avoidable share', () => {
+  const r = C.run(C.fromArchetype('ent-software')); assert.strictEqual(r.lines.find(l => l.id === 'tool-agent-model').conf, 'illustrative');
+});
+t('QA#11/12 inputs are clamped (avoidable >100%, negative FTEs, negative participation, 150% discount)', () => {
+  const s = C.fromArchetype('ent-software'); s.migration.totalAvoid = 1.5; s.secops.fteAvoided = -1; const r = C.run(s);
+  assert.strictEqual(r.mig.avoided, r.mig.baseline); assert.strictEqual(r.sec.fteSavings, 0);
+  const pf = C.portfolio({ caseId: 'base', cohorts: [{ id: 'x', archetype: 'ent-software', count: 3, participating: -2 }], commercialization: {} }); assert.strictEqual(pf.totals.companies, 0);
+  assert.ok(K.price(C.run(C.fromArchetype('ent-software')), deal({ discount: 1.5 }), I).final >= 0);
+});
+t('QA#14 five-year value is null on a 3-year horizon', () => {
+  const s = C.fromArchetype('ent-software'); s.finance.years = 3; assert.strictEqual(C.run(s).metrics.fiveYear, null);
+});
+t('Display basis: validated-only removes illustrative value from every figure', () => {
+  const s = C.fromArchetype('ent-software'); const r = C.run(s, { basis: ['measured'] });
+  assert.strictEqual(r.metrics.annualGross, 0); assert.ok(r.years.every(y => y.gross === 0)); assert.ok(r.byConf.illustrative > 0);
+});
+t('Commercialization unticked removes it from portfolio EBITDA', () => {
+  const llr = D.portfolios.find(p => p.id === 'llr'); const on = C.portfolio({ caseId: 'base', cohorts: llr.cohorts, commercialization: llr.commercialization, models: { commercial: true } });
+  const off = C.portfolio({ caseId: 'base', cohorts: llr.cohorts, commercialization: llr.commercialization, models: { commercial: false } });
+  assert.ok(Math.abs(on.totals.ebitda - off.totals.ebitda - 1275000) < 0.01);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
