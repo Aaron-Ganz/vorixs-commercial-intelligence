@@ -128,7 +128,7 @@ VIEWS.simple = {
     return `<section class="hero"><span class="lab">${esc(h.kick)}${isDraft() ? ' · DRAFT' : ''}</span><div class="big">${esc(h.big)}</div><p>${esc(h.sub)}</p>${compare}</section>` + kpis +
       pan(sm.infra || sm.channel ? 'Where the value comes from' : 'What doing nothing costs, workstream by workstream', simpleTable(sm), { lab: 'Unit economics', sub: 'Each line is units × unit cost; the lines stack into the total. Template figures are illustrative until the customer confirms them.' }) +
       pan(sm.infra || sm.channel ? 'Value by year against Vorixs fees' : 'Cost by year: alternative stack vs Vorixs', '<div class="chart" id="ch-simple"></div>', { lab: 'Every year you wait' }) +
-      pan('Share it', `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="present">Present</button><button class="btn" data-act="dl-deck">Download proposal</button><button class="btn" data-act="print-deck">Print / PDF</button><button class="btn" data-act="dl-csv">Download model (CSV)</button><button class="btn" data-act="ui" data-v="full">Full analysis</button></div>`, { lab: 'Next' });
+      pan('Share it', `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="present">Present</button><button class="btn" data-act="dl-deck">Download proposal</button><button class="btn" data-act="print-deck">Print / PDF</button><button class="btn" data-act="dl-xlsx">Download model (Excel)</button><button class="btn" data-act="ui" data-v="full">Full analysis</button></div>`, { lab: 'Next' });
   },
   draw() {
     const el = $('ch-simple'); if (!el) return; const sm = simpleModel();

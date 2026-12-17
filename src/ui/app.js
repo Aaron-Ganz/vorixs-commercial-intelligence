@@ -592,7 +592,7 @@ function reviewPanel() {
 // Commercial summary — customer-safe in both builds
 VIEWS.summary = {
   left: null,
-  right() { return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn pri" data-act="dl-deck">Download proposal</button><button class="btn" data-act="print-deck">Print proposal / PDF</button><button class="btn" data-act="dl-html">Download summary</button><button class="btn" data-act="dl-csv">Download model (CSV)</button><button class="btn" data-act="copy-sum">Copy summary text</button></div><div id="sumdoc" style="max-width:920px">${summaryDoc()}</div>`; },
+  right() { return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn pri" data-act="dl-deck">Download proposal</button><button class="btn" data-act="print-deck">Print proposal / PDF</button><button class="btn" data-act="dl-html">Download summary</button><button class="btn" data-act="dl-xlsx">Download model (Excel)</button><button class="btn" data-act="copy-sum">Copy summary text</button></div><div id="sumdoc" style="max-width:920px">${summaryDoc()}</div>`; },
   draw() {}
 };
 function validationObjectives() {
@@ -782,6 +782,10 @@ async function download(filename, data) {
 }
 function csvModel() {
   const q = v => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+  return modelRows().map(r => r.map(q).join(',')).join('\n');
+}
+// The full model's figures as rows (section, item, value): used by the Excel download (and the CSV, kept for compatibility)
+function modelRows() {
   const out = [['Section', 'Item', 'Value'], ['Export', 'Generated', new Date().toLocaleString('en-US')], ['Export', 'Scenario', scenarioName()], ['Export', 'Display basis', { validated: 'Validated only', confirmed: 'Validated + customer-confirmed', all: 'All modeled' }[S.display]], ['Export', 'Status', isDraft() ? 'DRAFT: pricing pending approval' : custAdjusted() ? 'Investment adjusted by viewer' : 'Final']];
   const show = riskShown(), evok = evShow();
   const hideEv = k => !evok && /^(ebitda(Y\d)?|ev(Y\d)?|marginBps|grossBudget|evBasis|ebitdaMargin.*)$/.test(k);
@@ -803,7 +807,30 @@ function csvModel() {
     else { out.push(['Cohort table', 'Cohort | companies | revenue per company | savings per company | fee per company | net benefit vs alternative per company | cohort net benefit vs alternative', '']);
       R.cohorts.forEach(c => out.push(['Cohort: ' + c.label, [c.n, c.revenuePerCo, c.perCo.annualGross, c.perCo.annualInvestment, c.perCo.ebitdaVsAlt, C.r2(c.perCo.ebitdaVsAlt * c.n)].join(' | '), C.r2(c.perCo.ebitdaVsAlt * c.n)])); }
   }
-  return out.map(r => r.map(q).join(',')).join('\n');
+  return out;
+}
+// Excel version of the full model export: the same figures, laid out by section, with years side by side
+function modelXlsx() {
+  const rows = modelRows().slice(1), B = XL.book(), human = k => { const t = String(k).replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const fmtOf = v => typeof v !== 'number' ? 'gen' : Math.abs(v) >= 100 || Number.isInteger(v) ? 'num' : 'dec';
+  const sh = B.sheet('Model data', { widths: [34, 64, 18], freeze: [5, 0] });
+  sh.set(0, 0, 'Vorixs', { font: 'brand' }); sh.set(1, 0, 'Model Export', { font: 'title' }); sh.set(2, 0, `${scenarioName()} | ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} | Values from the detailed model`, { font: 'sub' });
+  ['Section', 'Item', 'Value'].forEach((l, i) => sh.set(4, i, l, { font: 'band', fill: 'band', align: i === 2 ? 'right' : '' }));
+  let r = 5, last = '';
+  const yearRows = {}, years = new Set();
+  rows.forEach(([sec, item, val]) => {
+    const m = /^Year (\d+)$/.exec(sec); if (m) { years.add(+m[1]); (yearRows[item] = yearRows[item] || {})[+m[1]] = val; return; }
+    if (sec !== last) { if (last) r++; for (let i = 0; i < 3; i++) sh.set(r, i, i ? '' : sec, { font: 'head', fill: 'soft' }); r++; last = sec; }
+    sh.set(r, 0, '', {}); sh.set(r, 1, /^[a-z]/.test(item) ? human(item) : item, { indent: 1 }); sh.set(r, 2, typeof val === 'number' ? val : (val ?? ''), { fmt: fmtOf(val), align: 'right' }); r++;
+  });
+  const ys = [...years].sort((a, b) => a - b);
+  if (ys.length) {
+    const an = B.sheet('Annual', { widths: [40].concat(ys.map(() => 15)), freeze: [5, 1], landscape: true });
+    an.set(0, 0, 'Vorixs', { font: 'brand' }); an.set(1, 0, 'Annual Detail', { font: 'title' }); an.set(2, 0, scenarioName(), { font: 'sub' });
+    ['Item'].concat(ys.map(y => 'Year ' + y)).forEach((l, i) => an.set(4, i, l, { font: 'band', fill: 'band', align: i ? 'right' : '' }));
+    Object.entries(yearRows).forEach(([item, byY], i) => { an.set(5 + i, 0, human(item), {}); ys.forEach((y, j) => { const v = byY[y]; an.set(5 + i, 1 + j, typeof v === 'number' ? v : (v ?? ''), { fmt: fmtOf(v), align: 'right' }); }); });
+  }
+  return B.build();
 }
 function summaryHtml() {
   const css = [...document.querySelectorAll('style')].map(s => s.textContent).join('\n');
@@ -890,6 +917,7 @@ document.addEventListener('click', async e => {
   if (a === 'as-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', asOnePager()); audit('One-pager downloaded', asState().customer || AS_PROFILES[asState().profile].label); /*@internal*/await autoKeep('One-pager downloaded');/*@/internal*/ return; }
   if (a === 'as-doc') { await download('Vorixs-assessment-' + analysisId() + '.html', asDoc()); audit('Assessment downloaded', asState().customer || AS_PROFILES[asState().profile].label); /*@internal*/await autoKeep('Assessment downloaded');/*@/internal*/ return; }
   if (a === 'as-csv') { await download('Vorixs-assessment-model-' + analysisId() + '.csv', asCsv()); /*@internal*/await autoKeep('Assessment model downloaded');/*@/internal*/ return; }
+  if (a === 'as-upload') { const f = document.createElement('input'); f.type = 'file'; f.accept = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; f.onchange = () => { if (f.files && f.files[0]) asUpload(f.files[0]); }; f.click(); return; }
   if (a === 'as-xlsx') { let file; try { file = asXlsx(); } catch (err) { console.error(err); toast('The Excel model could not be built.'); return; } await download('Vorixs-economic-model-' + analysisId() + '.xlsx', file); audit('Excel model downloaded', asState().customer || AS_PROFILES[asState().profile].label); /*@internal*/await autoKeep('Excel model downloaded');/*@/internal*/ return; }
   if (a === 'as-print') { asPrint(); audit('One-pager printed', asState().customer || AS_PROFILES[asState().profile].label); return; }
   if (a === 'as-edit-inv') { const d = [...document.querySelectorAll('details.as-sec')].find(x => x.querySelector('#asn-fee')); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const f = $('asn-fee'); if (f) f.focus(); }, 400); } return; }
@@ -926,6 +954,7 @@ document.addEventListener('click', async e => {
   if (a === 'agentdemo') { const x = D.agentExample; Object.assign(S.ent.agents, { current: x.current, growth: x.growth, price: x.price, listDiscount: 0, cap: null, basis: 'per-agent', avoidable: x.avoidable }); audit('Preset', 'Spec agent example'); renderMain(); toast('Spec example loaded: license is set separately'); return; }
   if (a === 'msp-preset') { Object.assign(S.ent.revenue, clone(D.mspModel)); S.ent.modules.revenue = true; audit('Preset', /*@internal*/'Titan illustrative distribution' || /*@/internal*/'Illustrative MSP distribution'); renderMain(); return; }
   if (a === 'dl-html') { await download('Vorixs-financial-summary.html', summaryHtml()); /*@internal*/await autoKeep('Summary downloaded');/*@/internal*/ return; }
+  if (a === 'dl-xlsx') { let file; try { file = modelXlsx(); } catch (err) { console.error(err); toast('The Excel file could not be built.'); return; } await download('Vorixs-model-' + analysisId() + '.xlsx', file); /*@internal*/await autoKeep('Model exported');/*@/internal*/ return; }
   if (a === 'dl-csv') { await download('Vorixs-model.csv', csvModel()); /*@internal*/await autoKeep('Model exported');/*@/internal*/ return; }
   if (a === 'copy-sum') { try { await navigator.clipboard.writeText(summaryText()); audit('Export', 'Summary copied'); toast('Summary copied'); /*@internal*/await autoKeep('Summary copied');/*@/internal*/ } catch (_) { toast('Copy was blocked by the browser'); } return; }
   if (a === 'dlg-x') { $('dlg').close(); return; }

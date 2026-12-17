@@ -580,7 +580,7 @@ function reviewPanel() {
 // Commercial summary — customer-safe in both builds
 VIEWS.summary = {
   left: null,
-  right() { return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn pri" data-act="dl-deck">Download proposal</button><button class="btn" data-act="print-deck">Print proposal / PDF</button><button class="btn" data-act="dl-html">Download summary</button><button class="btn" data-act="dl-csv">Download model (CSV)</button><button class="btn" data-act="copy-sum">Copy summary text</button></div><div id="sumdoc" style="max-width:920px">${summaryDoc()}</div>`; },
+  right() { return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn pri" data-act="dl-deck">Download proposal</button><button class="btn" data-act="print-deck">Print proposal / PDF</button><button class="btn" data-act="dl-html">Download summary</button><button class="btn" data-act="dl-xlsx">Download model (Excel)</button><button class="btn" data-act="copy-sum">Copy summary text</button></div><div id="sumdoc" style="max-width:920px">${summaryDoc()}</div>`; },
   draw() {}
 };
 function validationObjectives() {
@@ -1478,7 +1478,7 @@ VIEWS.simple = {
     return `<section class="hero"><span class="lab">${esc(h.kick)}${isDraft() ? ' · DRAFT' : ''}</span><div class="big">${esc(h.big)}</div><p>${esc(h.sub)}</p>${compare}</section>` + kpis +
       pan(sm.infra || sm.channel ? 'Where the value comes from' : 'What doing nothing costs, workstream by workstream', simpleTable(sm), { lab: 'Unit economics', sub: 'Each line is units × unit cost; the lines stack into the total. Template figures are illustrative until the customer confirms them.' }) +
       pan(sm.infra || sm.channel ? 'Value by year against Vorixs fees' : 'Cost by year: alternative stack vs Vorixs', '<div class="chart" id="ch-simple"></div>', { lab: 'Every year you wait' }) +
-      pan('Share it', `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="present">Present</button><button class="btn" data-act="dl-deck">Download proposal</button><button class="btn" data-act="print-deck">Print / PDF</button><button class="btn" data-act="dl-csv">Download model (CSV)</button><button class="btn" data-act="ui" data-v="full">Full analysis</button></div>`, { lab: 'Next' });
+      pan('Share it', `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="present">Present</button><button class="btn" data-act="dl-deck">Download proposal</button><button class="btn" data-act="print-deck">Print / PDF</button><button class="btn" data-act="dl-xlsx">Download model (Excel)</button><button class="btn" data-act="ui" data-v="full">Full analysis</button></div>`, { lab: 'Next' });
   },
   draw() {
     const el = $('ch-simple'); if (!el) return; const sm = simpleModel();
@@ -1608,15 +1608,16 @@ const XL = (() => {
   // Style table. Fonts, fills, borders and number formats are named; a cell style is any combination.
   const FONTS = { base: '<sz val="10"/><color rgb="FF101B30"/><name val="Arial"/>', bold: '<b/><sz val="10"/><color rgb="FF101B30"/><name val="Arial"/>',
     input: '<sz val="10"/><color rgb="FF0000FF"/><name val="Arial"/>', link: '<sz val="10"/><color rgb="FF008000"/><name val="Arial"/>',
-    title: '<b/><sz val="18"/><color rgb="FF171C59"/><name val="Georgia"/>', sub: '<sz val="10"/><color rgb="FF586378"/><name val="Arial"/>',
-    band: '<b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/>', note: '<i/><sz val="9"/><color rgb="FF586378"/><name val="Arial"/>',
-    key: '<b/><sz val="11"/><color rgb="FF2338B5"/><name val="Arial"/>', head: '<b/><sz val="11"/><color rgb="FF171C59"/><name val="Arial"/>',
-    big: '<b/><sz val="16"/><color rgb="FF2338B5"/><name val="Georgia"/>', bigInk: '<b/><sz val="16"/><color rgb="FF101B30"/><name val="Georgia"/>', ok: '<b/><sz val="10"/><color rgb="FF0F6E56"/><name val="Arial"/>' };
-  const FILLS = { none: null, band: 'FF171C59', soft: 'FFEEF2FC', key: 'FFFFF2CC', canvas: 'FFF5F6FA', cobalt: 'FF2338B5' };
-  const BORDERS = { none: '<left/><right/><top/><bottom/><diagonal/>', bottom: '<left/><right/><top/><bottom style="thin"><color rgb="FFDCE4EF"/></bottom><diagonal/>',
-    total: '<left/><right/><top style="thin"><color rgb="FF101B30"/></top><bottom style="double"><color rgb="FF101B30"/></bottom><diagonal/>', box: '<left style="thin"><color rgb="FFB8CEF5"/></left><right style="thin"><color rgb="FFB8CEF5"/></right><top style="thin"><color rgb="FFB8CEF5"/></top><bottom style="thin"><color rgb="FFB8CEF5"/></bottom><diagonal/>' };
+    title: '<b/><sz val="14"/><color rgb="FF000000"/><name val="Arial"/>', sub: '<sz val="9"/><color rgb="FF595959"/><name val="Arial"/>',
+    band: '<b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/>', note: '<sz val="8"/><color rgb="FF595959"/><name val="Arial"/>',
+    key: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>', head: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>',
+    big: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>', bigInk: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>', ok: '<b/><sz val="10"/><color rgb="FF008000"/><name val="Arial"/>',
+    linkB: '<b/><sz val="10"/><color rgb="FF008000"/><name val="Arial"/>', brand: '<b/><sz val="11"/><color rgb="FF000000"/><name val="Arial"/>' };
+  const FILLS = { none: null, band: 'FF1F2A44', soft: 'FFF2F2F2', key: 'FFFFFF99', canvas: 'FFF5F6FA', cobalt: 'FF2338B5' };
+  const BORDERS = { none: '<left/><right/><top/><bottom/><diagonal/>', bottom: '<left/><right/><top/><bottom/><diagonal/>', sub: '<left/><right/><top style="thin"><color rgb="FF000000"/></top><bottom/><diagonal/>',
+    total: '<left/><right/><top style="thin"><color rgb="FF101B30"/></top><bottom style="double"><color rgb="FF101B30"/></bottom><diagonal/>', box: '<left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/>' };
   const FMTS = { gen: 0, usd: '$#,##0_);($#,##0);"–"_)', usd2: '$#,##0.00_);($#,##0.00);"–"_)', pct: '0.0%_);(0.0%);"–"_)', pct2: '0.00%_);(0.00%);"–"_)', num: '#,##0_);(#,##0);"–"_)',
-    num1: '#,##0.0_);(#,##0.0);"–"_)', year: '"Year "0', yrs: '0" yrs"', mult: '0%', months: '0" months"', text: '@' };
+    num1: '#,##0.0_);(#,##0.0);"–"_)', year: '"Year "0', yrs: '0" yrs"', mult: '0.0"x"', months: '0" mos"', text: '@', dec: '#,##0.00_);(#,##0.00);"–"_)', k: '#,##0,_);(#,##0,);"–"_)', usdk: '$#,##0,_);($#,##0,);"–"_)' };
   const fontKeys = Object.keys(FONTS), fillKeys = Object.keys(FILLS), borderKeys = Object.keys(BORDERS), fmtKeys = Object.keys(FMTS);
   function book() {
     const sheets = [], names = [], xfs = [], xfIdx = {};
@@ -1648,7 +1649,7 @@ const XL = (() => {
           + (merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '')
           + (dv.length ? `<dataValidations count="${dv.length}">${dv.map(d => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${d.sqref}"><formula1>"${x(d.items.join(','))}"</formula1></dataValidation>`).join('')}</dataValidations>` : '')
           + `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="${opts.landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`
-          + `<headerFooter><oddFooter>&amp;L&amp;8Vorixs · ${x(name)}&amp;R&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
+          + `<headerFooter><oddFooter>&amp;L&amp;8Vorixs | ${x(name)} | Confidential&amp;R&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
       };
       sheets.push(sh); return sh;
     }
@@ -1679,7 +1680,40 @@ const XL = (() => {
     }
     return { sheet, name, build, ref };
   }
-  return { book, ref, col };
+  // Reader: enough of the format to pull cell values and defined names back out of a workbook saved by Excel, Numbers or Sheets
+  async function read(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), dec = new TextDecoder();
+    let eocd = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('not a zip');
+    const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true); const files = {};
+    for (let i = 0; i < n; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('bad zip');
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); files[name] = { method, csize, lo }; p += 46 + nl + el + cl;
+    }
+    const text = async name => {
+      const f = files[name] || files[Object.keys(files).find(k => k.toLowerCase() === name.toLowerCase())]; if (!f) return null;
+      const start = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true), raw = u8.subarray(start, start + f.csize);
+      if (f.method === 0) return dec.decode(raw);
+      if (f.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('unsupported compression');
+      const out = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); return dec.decode(out);
+    };
+    const xml = t => new DOMParser().parseFromString(t, 'application/xml');
+    const wb = xml(await text('xl/workbook.xml')), rels = xml(await text('xl/_rels/workbook.xml.rels'));
+    const target = {}; [...rels.getElementsByTagName('Relationship')].forEach(r => { target[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    const ss = []; const sst = await text('xl/sharedStrings.xml'); if (sst) [...xml(sst).getElementsByTagName('si')].forEach(si => ss.push([...si.getElementsByTagName('t')].map(t => t.textContent).join('')));
+    const sheets = {};
+    for (const sh of [...wb.getElementsByTagName('sheet')]) {
+      const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'); let t = target[rid] || ''; t = t.replace(/^\/?xl\//, '').replace(/^\//, '');
+      const doc = await text('xl/' + t); if (!doc) continue; const cells = {};
+      [...xml(doc).getElementsByTagName('c')].forEach(c => { const r = c.getAttribute('r'), ty = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('is')[0];
+        cells[r] = ty === 's' ? ss[+(v && v.textContent)] : ty === 'inlineStr' ? (is ? [...is.getElementsByTagName('t')].map(x => x.textContent).join('') : '') : ty === 'str' || ty === 'e' ? (v ? v.textContent : '') : ty === 'b' ? (v && v.textContent === '1') : v ? +v.textContent : null; });
+      sheets[sh.getAttribute('name')] = cells;
+    }
+    const names = {}; [...wb.getElementsByTagName('definedName')].forEach(d => { const m = /^'?(.+?)'?!\$?([A-Z]+)\$?(\d+)$/.exec(d.textContent.trim()); if (m) names[d.getAttribute('name')] = { sheet: m[1], ref: m[2] + m[3], col: m[2], row: +m[3] }; });
+    return { sheets, names };
+  }
+  return { book, ref, col, read };
 })();
 
 /* ---------- Economic assessment: the landing page (revised brief, 16 Dec 2026) ----------
@@ -1700,7 +1734,7 @@ const AS_TIERS = {
   universal: ['Universal', null, 'custom pricing'],
   strategic: ['Commercial & Strategic', null, 'custom pricing']
 };
-const AS_CUSTOM_REF = 150000;   // placeholder for custom-priced licences: the published Enterprise starting price (the $250K Universal reference stays internal)
+const AS_CUSTOM_REF = 150000;   // placeholder for custom-priced licenses: the published Enterprise starting price (the $250K Universal reference stays internal)
 // Scenario-linked values: [conservative, base, upside]. Avoidable shares follow the prototype and match our case library.
 const AS_CASE = {
   pq: [2.5, 3.75, 5], growth: [25, 50, 100], overhead: [10, 20, 40], prob: [2, 5, 10], riskred: [10, 25, 50],
@@ -1723,13 +1757,13 @@ const AS_SECTIONS = [
   { id: 'agents', title: 'AI agent security', status: 'Avoided future expenditure', cap: 'Cryptographically embedded identity and bound permissions, with no per-agent fees within contracted coverage',
     why: 'Every AI agent needs its own identity, credentials and authorization.',
     grows: 'Identity products are priced per agent, so the bill rises with every agent added.',
-    how: 'Embedded identity and authorization may avoid separate per-agent licences and authorization infrastructure.',
+    how: 'Embedded identity and authorization may avoid separate per-agent licenses and authorization infrastructure.',
     fields: [['agents', 'Agent identities today', 0, 100000, 100, '', 'illus', 'Template estimate for this profile'],
       ['growth', 'Annual growth in agents', 0, 200, 5, '%', 'case', ''],
       ['identity', 'Cost per agent identity, a month', 0, 30, 0.5, '$', 'illus', 'List prices checked Dec 2026: Microsoft Entra Workload ID $3, Aembit $20; $8 is an illustrative midpoint'],
       ['a1', 'Share Vorixs could avoid', 0, 100, 5, '%', 'case', 'Pending technical validation']] },
   { id: 'crypto', title: 'Cryptographic infrastructure', status: 'Reduced', cap: 'Local key generation and retention, local verification and fewer certificate dependencies',
-    why: 'Keys, certificates, vaults and hardware security modules carry licences, hardware and administration.',
+    why: 'Keys, certificates, vaults and hardware security modules carry licenses, hardware and administration.',
     grows: 'Key and certificate counts rise with every new application, device and agent.',
     how: 'Local key generation and verification may reduce reliance on external key, certificate and vault services.',
     fields: [['keys', 'Managed keys', 0, 200000, 1000, '', 'illus', ''],
@@ -1777,10 +1811,10 @@ const AS_SECTIONS = [
       ['upsell', 'Annual price per customer', 0, 100000, 1000, '$', 'illus', ''],
       ['delivery', 'Annual delivery and wholesale cost per customer', 0, 100000, 1000, '$', 'illus', '']] },
   { id: 'inv', title: 'Investment in Vorixs',
-    why: 'Every licence includes the full applicable cryptosystem.',
+    why: 'Every license includes the full applicable cryptosystem.',
     grows: 'Price depends on deployment breadth, technology scale, economic value and commercial rights. Clients can expand protection within their contracted estate without feature or per-agent fees.',
     how: 'Indicative only, not a quote.',
-    fields: [['fee', 'Annual licence per company', 0, 2e6, 10000, '$', 'illus', ''],
+    fields: [['fee', 'Annual license per company', 0, 2e6, 10000, '$', 'illus', ''],
       ['impl', 'One-time implementation per company', 0, 1e6, 5000, '$', 'illus', 'Illustrative']] }
 ];
 const AS_FIELDS = {}; AS_SECTIONS.forEach(s => s.fields.forEach(f => { AS_FIELDS[f[0]] = f; }));
@@ -1825,7 +1859,7 @@ function asCalc(as = asState()) {
   const cum = n => sum(n, r => r.avoidT - r.fee - r.impl);
   const H = years.slice(0, y), gross = sum(y, r => r.convT), avoided = sum(y, r => r.avoidT), lic = sum(y, r => r.fee), impl = sum(y, r => r.impl);
   const net = avoided - lic - impl, invest = lic + impl;
-  // Payback: licence and implementation are paid at the start of each year; avoided spend builds up month by month.
+  // Payback: license and implementation are paid at the start of each year; avoided spend builds up month by month.
   let payback = null, A = 0, I = 0; for (const r of years) { I += r.fee + r.impl; const need = I - A; if (need <= 0) { payback = (r.yr - 1) * 12; break; } if (r.avoidT > 0 && need <= r.avoidT) { payback = (r.yr - 1) * 12 + Math.max(1, Math.ceil(12 * need / r.avoidT)); break; } A += r.avoidT; }
   const last = years[y - 1], recurring = last.avoidT - last.avoided[0] - (y === 1 ? v.hours * v.rate * m * share[4] : 0);
   const deferred = Md * m * Math.max(0, Math.min(spread, start + dY + spread - 1 - y)) / spread;
@@ -1853,7 +1887,7 @@ function asField(f, as) {
 function asSection(s, i, as, r) {
   if (s.only && s.only !== as.profile) return '';
   const total = s.id === 'breach' ? asMoney(r.risk) + ' a year' : s.id === 'partner' ? asMoney(r.partner) + ' a year' : s.id === 'inv' ? asMoney(r.invest) : s.id === 'pf' ? int(r.m) + ' companies' : asMoney(r.catConv[r.cats.indexOf(s.id)] || 0);
-  const tier = s.id === 'inv' ? `<div class="asf-row"><label for="as-tier">Licence</label><select class="asf" id="as-tier" data-k="tier">${Object.entries(AS_TIERS).map(([k, t]) => `<option value="${k}"${as.tier === k ? ' selected' : ''}>${esc(t[0])} · ${esc(t[2])}</option>`).join('')}</select></div>` : '';
+  const tier = s.id === 'inv' ? `<div class="asf-row"><label for="as-tier">License</label><select class="asf" id="as-tier" data-k="tier">${Object.entries(AS_TIERS).map(([k, t]) => `<option value="${k}"${as.tier === k ? ' selected' : ''}>${esc(t[0])} · ${esc(t[2])}</option>`).join('')}</select></div>` : '';
   const ref = s.id === 'breach' ? `<div class="asf-row"><label for="as-loss">Breach benchmark</label><select class="asf" id="as-loss" data-k="lossRef">${L.breachRefs.map(b => `<option value="${b.id}"${as.lossRef === b.id ? ' selected' : ''}>${esc(b.label.replace('IBM Cost of a Data Breach 2025: ', 'IBM 2025, '))} · ${esc(money(b.value))}</option>`).join('')}</select></div>` : '';
   return `<details class="as-sec"${i < 2 ? ' open' : ''}><summary><span class="as-n">${String(i + 1).padStart(2, '0')}</span><span class="as-t">${esc(s.title)}</span><b id="ast-${s.id}">${esc(total)}</b></summary>
     <dl class="as-why"><dt>Why it exists</dt><dd>${esc(s.why)}</dd><dt>Why it grows</dt><dd>${esc(s.grows)}</dd><dt>${s.id === 'inv' ? 'Note' : 'How Vorixs could help'}</dt><dd>${esc(s.how)}</dd></dl>
@@ -1901,13 +1935,13 @@ function asResults() {
       <tr><td>Net savings after 1 · 3 · 5 years</td><td>${esc([r.cum1, r.cum3, r.cum5].map(asMoney).join(' · '))}</td></tr></tbody></table>
     <p class="as-sepn"><b>Breach exposure, kept separate:</b> ${esc(money(r.risk))} a year of risk-adjusted benefit (${as.v.prob}% chance × ${esc(money(as.v.loss))} × ${as.v.riskred}% risk reduction${r.m > 1 ? ` × ${int(r.m)} companies` : ''}). Not included in savings.</p>
     ${as.profile === 'partner' ? `<p class="as-sepn"><b>Partner revenue, kept separate:</b> ${esc(money(r.partner))} a year of contribution from embedded protection. Not included in savings.</p>` : ''}
-    <div class="as-acts"><button class="btn pri" data-act="as-one">Download one-pager</button><button class="btn" data-act="as-doc">Full assessment</button><button class="btn" data-act="as-xlsx">Excel model</button><button class="btn" data-act="as-print">Print / PDF</button>${detailOk() ? '<button class="btn" data-act="ui" data-v="simple">See the detail</button>' : ''}</div>
+    <div class="as-acts"><button class="btn pri" data-act="as-one">Download one-pager</button><button class="btn" data-act="as-doc">Full assessment</button><button class="btn" data-act="as-xlsx">Excel model</button><button class="btn" data-act="as-upload">Upload Excel model</button>${detailOk() ? '<button class="btn" data-act="ui" data-v="simple">See the detail</button>' : ''}</div>
     <p class="as-warn">Avoidable shares, growth and the delay premium are scenario assumptions, not verified Vorixs outcomes. No product retirement is technically approved; each saving is pending technical validation. Breach exposure and partner revenue are excluded from savings. Costs are kept in separate categories so nothing is counted twice.</p>
   </section>`;
 }
 function asPriceCard(as, r) {
   const t = AS_TIERS[as.tier], share = r.avoided ? r.lic / r.avoided : 0, per = r.m > 1 ? ' per company' : '', N = r.y;
-  return `<div class="as-price"><div><span class="lab">Vorixs investment</span><b>${esc(money(as.v.fee))}<small> a year${per}</small></b><span>${esc(t[0])} licence (${esc(t[2])}) · implementation ${esc(money(as.v.impl))}${per}</span></div>
+  return `<div class="as-price"><div><span class="lab">Vorixs investment</span><b>${esc(money(as.v.fee))}<small> a year${per}</small></b><span>${esc(t[0])} license (${esc(t[2])}) · implementation ${esc(money(as.v.impl))}${per}</span></div>
     <div><span class="lab">Over ${N} year${N > 1 ? 's' : ''}</span><b>${esc(money(r.invest))}</b><span>Vorixs share of the value ${(share * 100).toFixed(1)}% · client keeps ${(100 - share * 100).toFixed(1)}%</span></div>
     <div class="as-pacts"><button class="btn" data-act="as-edit-inv">Change the price</button>${'<button class="btn" data-act="as-pricing">Pricing and approvals</button>' + ''}</div></div>`;
 }
@@ -2013,7 +2047,7 @@ h1{font:400 38px/1.12 Georgia,serif;margin:24px 0 6px}h2{font:400 24px/1.2 Georg
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 6px;border-bottom:1px solid #DCE4EF;text-align:right;vertical-align:top}td:first-child,th:first-child{text-align:left}th{font-size:12px;color:#5E6B85;font-weight:600}
 .pos{color:#2943C4;font-weight:600}.c{display:block;font-size:12px;color:#5E6B85}.sep{background:#F7F0F0;color:#853447;padding:12px 14px;font-size:14px;margin:14px 0 0}.f{padding:18px 44px 26px;font-size:12px;color:#5E6B85}
 .noprint{position:fixed;top:14px;right:16px;background:#2943C4;color:#fff;border:0;padding:10px 16px;font:600 13px/1 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;cursor:pointer}
-@page{size:letter;margin:0.45in 0}ul{padding-left:20px}li{margin:4px 0}@media(max-width:600px){.noprint{position:static;width:100%}.top,.in,.f{padding-left:20px;padding-right:20px}.hero{grid-template-columns:1fr}h1{font-size:30px}}@media print{body{background:#fff}.pg{max-width:none}.noprint{display:none}tr,li,.hero{break-inside:avoid}h2,.k{break-after:avoid}.top{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head>
+@page{size:letter;margin:0.55in 0 0.6in}@page:first{margin-top:0}ul{padding-left:20px}li{margin:4px 0}@media(max-width:600px){.noprint{position:static;width:100%}.top,.in,.f{padding-left:20px;padding-right:20px}.hero{grid-template-columns:1fr}h1{font-size:30px}}@media print{body{background:#fff;font-size:13.5px}.pg{max-width:none}.noprint{display:none}.in{padding-top:0}section{padding:20px 0}section.pb{break-before:page;border-top:0;padding-top:0}section.pb2{break-before:page;border-top:0;padding-top:0}tr,li,.hero,.sep,section.s4{break-inside:avoid}.c{font-size:11.5px}h2,.k,thead{break-after:avoid}table{break-inside:auto}.top{-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:34px 44px 30px}h1{font-size:34px}td,th{padding:7px 6px}}</style></head>
 <body><button class="noprint" onclick="window.print()">Print or save as PDF</button><main class="pg"><div class="top"><b>VORIXS</b><p>Economic impact assessment · ${esc(date)}</p><h1>${esc(who)}</h1><p>${esc(P.label)}${as.profile === 'pe' ? ` · ${int(r.m)} companies` : ''} · ${N}-year view · ${esc(asScenarioLabel(as.scenario))} case</p></div><div class="in">
 <section><p class="k">01 · Why act now</p><h2>Three pressures are converging on security budgets.</h2><ul>
 <li><b>Quantum decryption.</b> Migrating to quantum-safe cryptography is a multiyear program; BCG estimates 2.5–5% of one year’s IT spend and recommends moving critical-data systems by 2030.</li>
@@ -2022,16 +2056,16 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 6px;b
 <section><p class="k">02 · What it could cost</p><h2>${esc(money(r.gross))} of conventional spend over ${N} year${N > 1 ? 's' : ''}.</h2>
 <table><thead><tr><th>Expense</th><th>Over ${N} year${N > 1 ? 's' : ''}</th></tr></thead><tbody>${cats.map((s, j) => `<tr><td>${esc(s.title)}<span class="c">${esc(s.grows)}</span></td><td>${esc(money(r.catConv[j]))}</td></tr>`).join('')}</tbody></table>
 <p>Putting the migration off ${r.delayed} year${r.delayed === 1 ? '' : 's'} adds about ${esc(money(r.delayCost))} to its cost.</p></section>
-<section><p class="k">03 · What Vorixs could change</p><h2>Specific expenses, each tied to a Vorixs capability.</h2>
+<section class="pb"><p class="k">03 · What Vorixs could change</p><h2>Specific expenses, each tied to a Vorixs capability.</h2>
 <table><thead><tr><th>Expense</th><th>With Vorixs</th><th>Avoided</th></tr></thead><tbody>${cats.map((s, j) => `<tr><td>${esc(s.title)}<span class="c">${esc(s.cap)} · ${esc(s.status)}, pending technical validation</span></td><td>${esc(money(r.catConv[j] - r.catAvoid[j]))}</td><td class="pos">${esc(money(r.catAvoid[j]))}</td></tr>`).join('')}</tbody></table></section>
-<section><p class="k">04 · What you could save</p><h2>${esc(asMoney(r.net))} potential net savings after licensing and implementation.</h2>
+<section class="s4"><p class="k">04 · What you could save</p><h2>${esc(asMoney(r.net))} potential net savings after licensing and implementation.</h2>
 <div class="hero"><div><small>Projected conventional spend</small><b>${esc(money(r.gross))}</b></div><div class="pos"><small>Potential net savings</small><b>${esc(asMoney(r.net))}</b></div></div>
 <table><tbody><tr><td>Gross potential avoidance</td><td>${esc(money(r.avoided))}</td></tr><tr><td>Vorixs licensing (indicative, not a quote)</td><td>${esc(asMoney(-r.lic))}</td></tr><tr><td>Implementation</td><td>${esc(asMoney(-r.impl))}</td></tr>
 <tr><td><b>Net potential savings</b></td><td class="pos">${esc(asMoney(r.net))}</td></tr><tr><td>Return on investment · payback</td><td>${r.roi === null ? '—' : Math.round(r.roi * 100) + '%'} · ${r.payback === null ? 'beyond the horizon' : r.payback + ' months'}</td></tr>
 <tr><td>One-time · recurring (year ${N}) spend avoided</td><td>${esc(money(r.oneTime))} · ${esc(money(r.recurring))}</td></tr><tr><td>Net savings after 1 · 3 · 5 years</td><td>${esc([r.cum1, r.cum3, r.cum5].map(asMoney).join(' · '))}</td></tr>
 ${as.profile === 'pe' ? `<tr><td>Recurring EBITDA improvement across the portfolio</td><td>${esc(asMoney(r.ebitda))} a year</td></tr>` : ''}</tbody></table>
 <p class="sep">Kept separate from savings: ${esc(money(r.risk))} a year of risk-adjusted breach benefit${as.profile === 'partner' ? ` and ${esc(money(r.partner))} a year of partner contribution` : ''}.</p></section>
-<section><p class="k">05 · How we validate it</p><h2>Every assumption is tested during the evaluation.</h2>
+<section class="pb2"><p class="k">05 · How we validate it</p><h2>Every assumption is tested during the evaluation.</h2>
 <table><thead><tr><th>Assumption</th><th>Value</th><th>Source</th></tr></thead><tbody>${assumptions.map(a => `<tr><td>${esc(a[1])}<span class="c">${esc(a[0])}</span></td><td>${esc(a[2])}</td><td>${esc(a[3])}${a[4] ? `<span class="c">${esc(a[4])}</span>` : ''}</td></tr>`).join('')}</tbody></table>
 <p>Avoidable shares are scenario assumptions pending technical validation of each Vorixs capability on the client’s systems. Vorixs-reported performance is not turned into savings until it is measured.</p></section></div>
 <div class="f">${m.contact ? 'Your Vorixs contact: ' + esc(m.contact) + '<br>' : ''}Indicative economics for discussion, not a quote. Sources: BCG, “How Quantum Computing Will Upend Cybersecurity” (Oct 2025) and “AI Has Accelerated the Race to Post-Quantum Cryptography” (Dec 2026); IBM Cost of a Data Breach 2025; AWS, Microsoft and Aembit list prices checked December 2026. Analysis ${esc(analysisId())}.</div></main></body></html>`;
@@ -2040,7 +2074,7 @@ function asCsv() {
   const as = asState(), r = asCalc(as), q = x => `"${String(x).replace(/"/g, '""')}"`, rows = [['Vorixs economic assessment', as.customer || '', AS_PROFILES[as.profile].label, asScenarioLabel(as.scenario) + ' case', r.y + ' years']];
   rows.push([]); rows.push(['Year', 'Category', 'Conventional', 'With Vorixs (residual)', 'Avoided']);
   r.years.forEach(y => r.cats.forEach((c, j) => rows.push([y.yr, AS_SECTIONS[j].title, Math.round(y.conv[j]), Math.round(y.resid[j]), Math.round(y.avoided[j])])));
-  rows.push([]); rows.push(['Year', 'Conventional total', 'Delay path total', 'With Vorixs total (incl. licence and implementation)', 'Licence', 'Implementation']);
+  rows.push([]); rows.push(['Year', 'Conventional total', 'Delay path total', 'With Vorixs total (incl. license and implementation)', 'License', 'Implementation']);
   r.years.forEach(y => rows.push([y.yr, Math.round(y.convT), Math.round(y.delayT), Math.round(y.vxT), Math.round(y.fee), Math.round(y.impl)]));
   rows.push([]); [['Gross potential avoidance', r.avoided], ['Licensing', -r.lic], ['Implementation', -r.impl], ['Net potential savings', r.net], ['Cost of delay', r.delayCost], ['Risk-adjusted breach benefit a year (separate)', r.risk]].forEach(x => rows.push([x[0], Math.round(x[1])]));
   rows.push([]); rows.push(['Assumption', 'Value', 'Source', 'Note']);
@@ -2131,189 +2165,208 @@ function sheetFoot(m, sources) {
   return `<div class="foot"><div><b>Indicative economics, not a quote.</b> Sources: ${esc(sources)}. Analysis ${esc(analysisId())}.</div><div style="text-align:right;white-space:nowrap">${m.contact ? 'Your Vorixs contact<br><b>' + esc(m.contact) + '</b>' : '<b style="letter-spacing:.3em">VORIXS</b>'}</div></div>`;
 }
 
-/* ---------- Excel model: built like a banker's model, every line a live formula ---------- */
+/* ---------- Excel model: laid out like a bank model, every line a live formula ---------- */
 const AS_XL_NAMES = { it: 'IT_Budget', pq: 'Migration_Pct', start: 'Migration_Start', spread: 'Migration_Years', delayYrs: 'Delay_Years', delayPct: 'Delay_Increase', a0: 'Avoid_Migration',
   agents: 'Agents_Today', growth: 'Agent_Growth', identity: 'Identity_Price', a1: 'Avoid_Agents', keys: 'Managed_Keys', keyprice: 'Key_Price', certs: 'Certificates', certprice: 'Cert_Price', vault: 'Vault_HSM', a2: 'Avoid_Crypto',
   compute: 'Compute_Spend', cg: 'Compute_Growth', affected: 'Compute_Affected', overhead: 'PQ_Overhead', a3: 'Avoid_Compute', fte: 'New_Hires', salary: 'Hire_Cost', hours: 'Integration_Hours', rate: 'Eng_Rate', a4: 'Avoid_Eng',
-  prob: 'Breach_Prob', loss: 'Breach_Cost', riskred: 'Risk_Reduction', companies: 'Portfolio_Companies', customers: 'Partner_Customers', adopt: 'Partner_Adoption', upsell: 'Partner_Price', delivery: 'Partner_Delivery', fee: 'Licence_Fee', impl: 'Implementation_Fee' };
+  prob: 'Breach_Prob', loss: 'Breach_Cost', riskred: 'Risk_Reduction', companies: 'Portfolio_Companies', customers: 'Partner_Customers', adopt: 'Partner_Adoption', upsell: 'Partner_Price', delivery: 'Partner_Delivery', fee: 'License_Fee', impl: 'Implementation_Fee' };
+const AS_XL_SEC = { mig: 'PQC Migration', agents: 'AI Agent Identity & Authorization', crypto: 'Cryptographic Infrastructure', compute: 'Incremental Compute', eng: 'Engineering & Operations', breach: 'Breach Exposure (Excluded from Savings)', pf: 'Portfolio (Private Equity Only)', partner: 'Partner Revenue (Excluded from Savings)', inv: 'Vorixs Investment' };
+const AS_XL_SHEET_INPUTS = 'Inputs';
 function asXlsx() {
-  const as = asState(), r = asCalc(as), Y = r.all, v = as.v, ci = AS_CI[as.scenario] ?? 1, P = AS_PROFILES[as.profile], who = as.customer || 'Illustrative ' + P.label.toLowerCase();
-  const B = XL.book(), C = XL.col, yrs = [0, 1, 2, 3, 4], cols = yrs.map(i => C(2 + i));
-  const cover = B.sheet('Cover', { widths: [3, 26, 74], tab: 'FF171C59' }), sum = B.sheet('Summary', { widths: [46, 22, 18, 18, 13, 46], tab: 'FF2338B5', freeze: [3, 0], landscape: true });
-  const inp = B.sheet('Inputs', { widths: [48, 8, 13, 13, 13, 15, 15, 15, 64], tab: 'FF0000FF', freeze: [11, 1], landscape: true }), mod = B.sheet('Model', { widths: [46, 3, 14, 14, 14, 14, 14, 15, 16], tab: 'FF586378', freeze: [4, 1], landscape: true });
-  const pr = B.sheet('Vorixs pricing', { widths: [44, 18, 4, 76], tab: 'FF853447' });
-  const NUMH = /^(Conservative|Base|Upside|Client value|Value used|Conventional|With Vorixs|Avoided|Avoided %|Annual price|5-year total|Within horizon)$/;
-  const hdr = (sh, r1, labels, from = 0) => labels.forEach((l, i) => sh.set(r1 - 1, from + i, l, { font: 'band', fill: 'band', align: typeof l === 'number' || NUMH.test(l) ? 'right' : '' }));
+  const as = asState(), r = asCalc(as), Y = r.all, v = as.v, ci = AS_CI[as.scenario] ?? 1, P = AS_PROFILES[as.profile], who = as.customer || 'Illustrative ' + P.label;
+  const B = XL.book(), C = XL.col, yrs = [0, 1, 2, 3, 4], cols = yrs.map(i => C(2 + i)), scen = ['Conservative', 'Base', 'Upside'][ci];
+  const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const cover = B.sheet('Cover', { widths: [3, 24, 78] }), sum = B.sheet('Summary', { widths: [50, 15, 15, 15, 12, 30], freeze: [3, 0] });
+  const inp = B.sheet(AS_XL_SHEET_INPUTS, { widths: [46, 9, 13, 13, 13, 13, 13, 14, 70], freeze: [11, 1], landscape: true }), mod = B.sheet('Model', { widths: [44, 2, 13, 13, 13, 13, 13, 14, 14], freeze: [5, 2], landscape: true });
+  const pr = B.sheet('Pricing', { widths: [44, 16, 3, 70] });
+  const NUMH = /^(Conservative|Base|Upside|Override|Live|Year \d|Total|Horizon|Status Quo|With Vorixs|Avoided|% Avoided|Annual Price|Value)$/;
+  const hdr = (sh, r1, labels) => labels.forEach((l, i) => sh.set(r1 - 1, i, l, { font: 'band', fill: 'band', align: typeof l === 'number' || NUMH.test(l) ? 'right' : '', indent: i && !(typeof l === 'number' || NUMH.test(l)) ? 1 : 0 }));
   const band = (sh, r1, text, n) => { for (let i = 0; i < n; i++) sh.set(r1 - 1, i, i ? '' : text, { font: 'band', fill: 'band' }); };
   const sec = (sh, r1, text, n) => { for (let i = 0; i < n; i++) sh.set(r1 - 1, i, i ? '' : text, { font: 'head', fill: 'soft' }); };
-  const title = (sh, t, sub) => { sh.set(0, 0, t, { font: 'title' }); sh.set(1, 0, sub, { font: 'sub' }); };
-  const scen = ['Conservative', 'Base', 'Upside'][ci];
+  const head = (sh, t, sub) => { sh.set(0, 0, 'Vorixs', { font: 'brand' }); sh.set(1, 0, t, { font: 'title' }); sh.set(2, 0, sub, { font: 'sub' }); };
 
   // Inputs
-  title(inp, 'Inputs and assumptions', 'Change the blue cells. Everything else in the workbook recalculates.');
-  inp.set(3, 0, 'Client', { font: 'bold' }); inp.set(3, 2, who, { font: 'input' }); inp.merge('C4', 'E4');
-  inp.set(4, 0, 'Client profile', { font: 'bold' }); const pRef = inp.set(4, 2, P.label, { font: 'input', fill: 'key', border: 'box' }); inp.list(pRef, Object.values(AS_PROFILES).map(x => x.label)); B.name('Profile', 'Inputs', pRef);
-  inp.set(5, 0, 'Scenario', { font: 'bold' }); const sRef = inp.set(5, 2, scen, { font: 'input', fill: 'key', border: 'box' }); inp.list(sRef, ['Conservative', 'Base', 'Upside']); B.name('Scenario', 'Inputs', sRef);
-  inp.set(6, 0, 'Horizon (years)', { font: 'bold' }); const hRef = inp.set(6, 2, as.years, { font: 'input', fill: 'key', border: 'box', fmt: 'num' }); inp.list(hRef, ['1', '3', '5']); B.name('Horizon', 'Inputs', hRef);
-  inp.set(7, 0, 'Scenario number', {}); B.name('Scenario_No', 'Inputs', inp.set(7, 2, ci + 1, { f: 'MATCH(C6,$C$11:$E$11,0)', fmt: 'num' }));
-  inp.set(8, 0, 'Companies modeled', {}); B.name('Companies_Modeled', 'Inputs', inp.set(8, 2, r.m, { f: 'IF(Profile="Private equity",MAX(1,ROUND(Portfolio_Companies,0)),1)', fmt: 'num' }));
-  inp.set(8, 3, 'The portfolio count applies only to the private equity profile.', { font: 'note' });
-  hdr(inp, 11, ['Assumption', 'Unit', 'Conservative', 'Base', 'Upside', 'Client value', 'Value used', 'Source', 'Note']);
+  head(inp, 'Inputs', `${who} | Blue = hard-coded input; yellow = key driver; percentages stored as decimals`);
+  inp.set(4, 0, 'Client', { font: 'bold' }); inp.set(4, 2, who, { font: 'input' }); inp.merge('C5', 'E5');
+  inp.set(5, 0, 'Client Profile', { font: 'bold' }); const pRef = inp.set(5, 2, P.label, { font: 'input', fill: 'key', border: 'box' }); inp.list(pRef, Object.values(AS_PROFILES).map(x => x.label)); B.name('Profile', AS_XL_SHEET_INPUTS, pRef);
+  inp.set(6, 0, 'Scenario', { font: 'bold' }); const sRef = inp.set(6, 2, scen, { font: 'input', fill: 'key', border: 'box' }); inp.list(sRef, ['Conservative', 'Base', 'Upside']); B.name('Scenario', AS_XL_SHEET_INPUTS, sRef);
+  inp.set(7, 0, 'Horizon (Years)', { font: 'bold' }); const hRef = inp.set(7, 2, as.years, { font: 'input', fill: 'key', border: 'box', fmt: 'num', align: 'right' }); inp.list(hRef, ['1', '3', '5']); B.name('Horizon', AS_XL_SHEET_INPUTS, hRef);
+  inp.set(8, 0, 'Scenario Index', {}); B.name('Scenario_No', AS_XL_SHEET_INPUTS, inp.set(8, 2, ci + 1, { f: 'MATCH(C7,$C$11:$E$11,0)', fmt: 'num', align: 'right' }));
+  inp.set(9, 0, 'Companies Modeled', {}); B.name('Companies_Modeled', AS_XL_SHEET_INPUTS, inp.set(9, 2, r.m, { f: 'IF(Profile="Private equity",MAX(1,ROUND(Portfolio_Companies,0)),1)', fmt: 'num', align: 'right' }));
+  hdr(inp, 11, ['Assumption', 'Unit', 'Conservative', 'Base', 'Upside', 'Override', 'Live', 'Source', 'Comment']);
   let row = 12;
   AS_SECTIONS.forEach(s => {
-    sec(inp, row, s.title + (s.only === 'pe' ? ' (private equity only)' : s.only === 'partner' ? ' (commercial partner only; kept out of savings)' : s.id === 'breach' ? ' (kept out of savings)' : ''), 9); row++;
+    sec(inp, row, AS_XL_SEC[s.id], 9); row++;
     s.fields.forEach(f => {
       const [k, lab, , max, step, u, src, note] = f, sc = u === '%' ? 0.01 : 1, val = v[k] * sc, cs = AS_CASE[k], rr = row - 1;
       const fmt = u === '$' ? (max <= 1000 ? 'usd2' : 'usd') : u === '%' ? (k === 'pq' ? 'pct2' : 'pct') : u === 'yr' ? 'year' : u === 'yrs' ? 'yrs' : step < 1 ? 'num1' : 'num';
-      inp.set(rr, 0, lab, { indent: 1, border: 'bottom' }); inp.set(rr, 1, { '$': 'USD', '%': '%', yr: 'year', yrs: 'years' }[u] || 'count', { font: 'sub', border: 'bottom' });
+      inp.set(rr, 0, lab, { indent: 1 }); inp.set(rr, 1, { '$': '$', '%': '%', yr: 'Year', yrs: 'Years' }[u] || '#', { font: 'sub', align: 'center' });
       if (cs) {
-        cs.forEach((x, i) => inp.set(rr, 2 + i, x * sc, { font: 'input', fmt, border: 'bottom' }));
+        cs.forEach((x, i) => inp.set(rr, 2 + i, x * sc, { font: 'input', fmt }));
         const over = Math.abs(val - cs[ci] * sc) > 1e-9;
-        inp.set(rr, 5, over ? val : '', { font: 'input', fmt, border: 'bottom', fill: over ? 'key' : 'none' });
-        inp.set(rr, 6, val, { f: `IF(F${row}="",INDEX(C${row}:E${row},1,Scenario_No),F${row})`, fmt, border: 'bottom', font: 'bold' });
-      } else {
-        for (let i = 2; i < 5; i++) inp.set(rr, i, '', { border: 'bottom' });
-        inp.set(rr, 5, val, { font: 'input', fmt, border: 'bottom' }); inp.set(rr, 6, val, { f: `F${row}`, fmt, border: 'bottom', font: 'bold' });
-      }
-      inp.set(rr, 7, as.src[k] === 'client' ? SRC.client : SRC[src], { font: 'sub', border: 'bottom' }); inp.set(rr, 8, note || '', { font: 'note', border: 'bottom', wrap: false });
-      B.name(AS_XL_NAMES[k], 'Inputs', 'G' + row); row++;
+        inp.set(rr, 5, over ? val : '', { font: 'input', fmt, fill: over ? 'key' : 'none' });
+        inp.set(rr, 6, val, { f: `IF(F${row}="",INDEX(C${row}:E${row},1,Scenario_No),F${row})`, fmt });
+      } else { inp.set(rr, 5, val, { font: 'input', fmt }); inp.set(rr, 6, val, { f: `F${row}`, fmt }); }
+      inp.set(rr, 7, as.src[k] === 'client' ? SRC.client : SRC[src], { font: 'sub', indent: 1 }); inp.set(rr, 8, note || '', { font: 'note' });
+      B.name(AS_XL_NAMES[k], AS_XL_SHEET_INPUTS, 'G' + row); row++;
     });
     row++;
   });
-  inp.set(row - 1, 0, 'Percentages are stored as fractions (3.75% = 0.0375). A blank client value means the scenario value is used.', { font: 'note' });
+  inp.set(row - 1, 0, 'Note: a blank Override uses the selected scenario. Enter a value in Override to replace it.', { font: 'note' });
 
-  // Model
-  title(mod, 'Annual model', `US dollars · ${who} · year 1 is the first year of the program`);
-  hdr(mod, 4, ['US dollars', '', ...yrs.map(i => i + 1), '5-year total', 'Within horizon']); yrs.forEach(i => mod.set(3, 2 + i, i + 1, { font: 'band', fill: 'band', fmt: 'year', align: 'right' }));
-  mod.set(4, 0, 'Within the horizon (1 = yes)', { font: 'sub' }); yrs.forEach(i => mod.set(4, 2 + i, i + 1 <= as.years ? 1 : 0, { f: `IF(${cols[i]}$4<=Horizon,1,0)`, fmt: 'num', font: 'sub' }));
-  let R = 6; const rows = {};
+  // Model ($ in thousands via number format; every cell is a formula off Inputs)
+  head(mod, 'Model', `${who} | ${P.label} | ${scen} case | $ in thousands`);
+  hdr(mod, 5, ['($ in thousands)', '', ...yrs.map(i => 'Year ' + (i + 1)), 'Total', 'Horizon']);
+  mod.set(5, 0, 'Year', { font: 'sub' }); yrs.forEach(i => mod.set(5, 2 + i, i + 1, { font: 'sub', fmt: 'num', align: 'right' }));
+  mod.set(6, 0, 'Horizon Flag', { font: 'sub' }); yrs.forEach(i => mod.set(6, 2 + i, i + 1 <= as.years ? 1 : 0, { f: `IF(${cols[i]}$6<=Horizon,1,0)`, fmt: 'num', font: 'sub', align: 'right' }));
+  let R = 7; const rows = {};
   const line = (key, label, fn, vals, o = {}) => {
-    R++; const rr = R - 1; rows[key] = R;
-    mod.set(rr, 0, label, { font: o.bold ? 'bold' : o.key ? 'key' : 'base', indent: o.indent ? 1 : 0, border: o.total ? 'total' : 'bottom' });
-    mod.set(rr, 1, '', { border: o.total ? 'total' : 'bottom' });
-    yrs.forEach(i => mod.set(rr, 2 + i, vals[i], { f: fn(cols[i], i), fmt: o.fmt || 'usd', font: o.key ? 'key' : o.bold ? 'bold' : 'base', border: o.total ? 'total' : 'bottom' }));
-    const t5 = vals.reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0), tH = vals.slice(0, as.years).reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0);
-    if (!o.noTotal) { mod.set(rr, 7, t5, { f: `SUM(C${R}:G${R})`, fmt: o.fmt || 'usd', font: o.key ? 'key' : 'bold', border: o.total ? 'total' : 'bottom' }); mod.set(rr, 8, tH, { f: `SUMPRODUCT(C${R}:G${R},$C$5:$G$5)`, fmt: o.fmt || 'usd', font: o.key ? 'key' : 'bold', border: o.total ? 'total' : 'bottom', fill: 'soft' }); }
-    else { mod.set(rr, 7, '', { border: 'bottom' }); mod.set(rr, 8, '', { border: 'bottom' }); }
+    R++; const rr = R - 1; rows[key] = R; const fmt = o.fmt || (o.total || o.key ? 'usdk' : 'k'), bd = o.total ? 'sub' : o.key ? 'total' : 'none', font = o.key || o.total ? 'bold' : 'base';
+    mod.set(rr, 0, label, { font, indent: o.total || o.key ? 0 : 1, border: bd }); mod.set(rr, 1, '', { border: bd });
+    yrs.forEach(i => mod.set(rr, 2 + i, vals[i], { f: fn(cols[i], i), fmt, font, border: bd }));
+    if (!o.noTotal) { mod.set(rr, 7, vals.reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0), { f: `SUM(C${R}:G${R})`, fmt, font: 'bold', border: bd }); mod.set(rr, 8, vals.slice(0, as.years).reduce((a, b) => a + (typeof b === 'number' ? b : 0), 0), { f: `SUMPRODUCT(C${R}:G${R},$C$7:$G$7)`, fmt, font: 'bold', border: bd, fill: 'soft' }); }
     return R;
   };
-  const head = text => { R++; sec(mod, R, text, 9); };
+  const section = text => { R += 2; sec(mod, R, text, 9); };
   const cats = AS_SECTIONS.filter(s => s.status), convF = [
-    c => `IF(AND(${c}$4>=Migration_Start,${c}$4<Migration_Start+Migration_Years),IT_Budget*Migration_Pct/Migration_Years,0)*Companies_Modeled`,
-    c => `Agents_Today*(1+Agent_Growth)^(${c}$4-1)*Identity_Price*12*Companies_Modeled`,
+    c => `IF(AND(${c}$6>=Migration_Start,${c}$6<Migration_Start+Migration_Years),IT_Budget*Migration_Pct/Migration_Years,0)*Companies_Modeled`,
+    c => `Agents_Today*(1+Agent_Growth)^(${c}$6-1)*Identity_Price*12*Companies_Modeled`,
     () => `(Managed_Keys*Key_Price*12+Certificates*Cert_Price+Vault_HSM)*Companies_Modeled`,
-    c => `Compute_Spend*(1+Compute_Growth)^(${c}$4-1)*Compute_Affected*PQ_Overhead*Companies_Modeled`,
-    c => `(New_Hires*Hire_Cost+IF(${c}$4=1,Integration_Hours*Eng_Rate,0))*Companies_Modeled`];
-  const shareN = ['Avoid_Migration', 'Avoid_Agents', 'Avoid_Crypto', 'Avoid_Compute', 'Avoid_Eng'];
-  head('Conventional spend, without Vorixs');
-  cats.forEach((s, j) => line('conv' + j, s.title, convF[j], Y.map(y => y.conv[j]), { indent: 1 }));
-  line('convT', 'Total conventional spend', c => `SUM(${c}${rows.conv0}:${c}${rows.conv4})`, Y.map(y => y.convT), { bold: true, total: true });
-  R++; head('Spend Vorixs could avoid');
-  cats.forEach((s, j) => line('av' + j, s.title, c => `${c}${rows['conv' + j]}*${shareN[j]}`, Y.map(y => y.avoided[j]), { indent: 1 }));
-  line('avT', 'Total spend avoided', c => `SUM(${c}${rows.av0}:${c}${rows.av4})`, Y.map(y => y.avoidT), { bold: true, total: true });
-  R++; head('Spend that remains with Vorixs');
-  cats.forEach((s, j) => line('re' + j, s.title, c => `${c}${rows['conv' + j]}-${c}${rows['av' + j]}`, Y.map(y => y.resid[j]), { indent: 1 }));
-  line('reT', 'Total remaining spend', c => `SUM(${c}${rows.re0}:${c}${rows.re4})`, Y.map(y => y.resid.reduce((a, b) => a + b, 0)), { bold: true, total: true });
-  R++; head('Vorixs investment');
-  line('fee', 'Licence', () => 'Licence_Fee*Companies_Modeled', Y.map(y => y.fee), { indent: 1 });
-  line('impl', 'Implementation (year 1)', c => `IF(${c}$4=1,Implementation_Fee*Companies_Modeled,0)`, Y.map(y => y.impl), { indent: 1 });
-  line('inv', 'Total Vorixs investment', c => `${c}${rows.fee}+${c}${rows.impl}`, Y.map(y => y.fee + y.impl), { bold: true, total: true });
-  line('vxT', 'Total spend with Vorixs', c => `${c}${rows.reT}+${c}${rows.inv}`, Y.map(y => y.vxT), { bold: true });
-  R++; line('net', 'Net savings with Vorixs', c => `${c}${rows.avT}-${c}${rows.inv}`, Y.map(y => y.avoidT - y.fee - y.impl), { key: true, total: true });
+    c => `Compute_Spend*(1+Compute_Growth)^(${c}$6-1)*Compute_Affected*PQ_Overhead*Companies_Modeled`,
+    c => `(New_Hires*Hire_Cost+IF(${c}$6=1,Integration_Hours*Eng_Rate,0))*Companies_Modeled`];
+  const shareN = ['Avoid_Migration', 'Avoid_Agents', 'Avoid_Crypto', 'Avoid_Compute', 'Avoid_Eng'], lab = j => AS_XL_SEC[cats[j].id];
+  R = 7; section('Status Quo Spend (Without Vorixs)');
+  cats.forEach((s, j) => line('conv' + j, lab(j), convF[j], Y.map(y => y.conv[j])));
+  line('convT', 'Total Status Quo Spend', c => `SUM(${c}${rows.conv0}:${c}${rows.conv4})`, Y.map(y => y.convT), { total: true });
+  section('Avoided Spend with Vorixs');
+  cats.forEach((s, j) => line('av' + j, lab(j), c => `${c}${rows['conv' + j]}*${shareN[j]}`, Y.map(y => y.avoided[j])));
+  line('avT', 'Total Avoided Spend', c => `SUM(${c}${rows.av0}:${c}${rows.av4})`, Y.map(y => y.avoidT), { total: true });
+  section('Residual Spend with Vorixs');
+  cats.forEach((s, j) => line('re' + j, lab(j), c => `${c}${rows['conv' + j]}-${c}${rows['av' + j]}`, Y.map(y => y.resid[j])));
+  line('reT', 'Total Residual Spend', c => `SUM(${c}${rows.re0}:${c}${rows.re4})`, Y.map(y => y.resid.reduce((a, b) => a + b, 0)), { total: true });
+  section('Vorixs Investment');
+  line('fee', 'License Fee', () => 'License_Fee*Companies_Modeled', Y.map(y => y.fee));
+  line('impl', 'Implementation (Year 1)', c => `IF(${c}$6=1,Implementation_Fee*Companies_Modeled,0)`, Y.map(y => y.impl));
+  line('inv', 'Total Investment', c => `${c}${rows.fee}+${c}${rows.impl}`, Y.map(y => y.fee + y.impl), { total: true });
+  R++; line('vxT', 'Total Spend with Vorixs', c => `${c}${rows.reT}+${c}${rows.inv}`, Y.map(y => y.vxT), { total: true });
+  R++; line('net', 'Net Savings', c => `${c}${rows.avT}-${c}${rows.inv}`, Y.map(y => y.avoidT - y.fee - y.impl), { key: true });
   const cumNet = []; Y.forEach((y, i) => cumNet.push((i ? cumNet[i - 1] : 0) + y.avoidT - y.fee - y.impl));
-  line('cumNet', 'Cumulative net savings', (c, i) => i ? `${cols[i - 1]}${R}+${c}${rows.net}` : `${c}${rows.net}`, cumNet, { noTotal: true, indent: 1 });
-  R++; head('Delay path: same costs, migration put off');
-  const delMig = Y.map(y => y.delayT - (y.convT - y.conv[0]));
-  line('delMig', 'Post-quantum migration if delayed', c => `IF(AND(${c}$4>=Migration_Start+Delay_Years,${c}$4<Migration_Start+Delay_Years+Migration_Years),IT_Budget*Migration_Pct*(1+Delay_Increase)^Delay_Years/Migration_Years,0)*Companies_Modeled`, delMig, { indent: 1 });
-  line('delT', 'Total spend on the delay path', c => `${c}${rows.convT}-${c}${rows.conv0}+${c}${rows.delMig}`, Y.map(y => y.delayT), { bold: true, total: true });
-  R++; head('Cumulative spend (for the chart in the app)');
+  line('cumNet', 'Cumulative Net Savings', (c, i) => i ? `${cols[i - 1]}${R}+${c}${rows.net}` : `${c}${rows.net}`, cumNet, { noTotal: true });
+  section('Delay Case (Same Costs, Migration Deferred)');
+  line('delMig', 'PQC Migration (Delayed)', c => `IF(AND(${c}$6>=Migration_Start+Delay_Years,${c}$6<Migration_Start+Delay_Years+Migration_Years),IT_Budget*Migration_Pct*(1+Delay_Increase)^Delay_Years/Migration_Years,0)*Companies_Modeled`, Y.map(y => y.delayT - (y.convT - y.conv[0])));
+  line('delT', 'Total Spend (Delay Case)', c => `${c}${rows.convT}-${c}${rows.conv0}+${c}${rows.delMig}`, Y.map(y => y.delayT), { total: true });
+  section('Cumulative Spend');
   const cum = k => { const out = []; Y.forEach((y, i) => out.push((i ? out[i - 1] : 0) + y[k])); return out; };
-  [['cumConv', 'Conventional', 'convT', 'convT'], ['cumDel', 'Delay path', 'delT', 'delayT'], ['cumVx', 'With Vorixs', 'vxT', 'vxT']].forEach(([key, lab, src, yk]) => line(key, lab, (c, i) => i ? `${cols[i - 1]}${R}+${c}${rows[src]}` : `${c}${rows[src]}`, cum(yk), { noTotal: true, indent: 1 }));
-  R++; head('Payback (licence and implementation paid at the start of each year)');
-  const invTD = cum('fee').map((x, i) => x + Y[0].impl), avBefore = Y.map((_, i) => Y.slice(0, i).reduce((a, y) => a + y.avoidT, 0));
-  line('invTD', 'Investment to date', (c, i) => i ? `${cols[i - 1]}${R}+${c}${rows.inv}` : `${c}${rows.inv}`, invTD, { noTotal: true, indent: 1 });
-  line('avB', 'Spend avoided before this year', (c, i) => i ? `${cols[i - 1]}${R}+${cols[i - 1]}${rows.avT}` : '0', avBefore, { noTotal: true, indent: 1 });
+  [['cumConv', 'Status Quo', 'convT', 'convT'], ['cumDel', 'Delay Case', 'delT', 'delayT'], ['cumVx', 'With Vorixs', 'vxT', 'vxT']].forEach(([key, l, src, yk]) => line(key, l, (c, i) => i ? `${cols[i - 1]}${R}+${c}${rows[src]}` : `${c}${rows[src]}`, cum(yk), { noTotal: true }));
+  section('Payback Analysis (Investment Paid at Start of Each Year)');
+  const invTD = cum('fee').map(x => x + Y[0].impl), avBefore = Y.map((_, i) => Y.slice(0, i).reduce((a, y) => a + y.avoidT, 0));
+  line('invTD', 'Cumulative Investment', (c, i) => i ? `${cols[i - 1]}${R}+${c}${rows.inv}` : `${c}${rows.inv}`, invTD, { noTotal: true });
+  line('avB', 'Cumulative Avoided Spend (Prior Years)', (c, i) => i ? `${cols[i - 1]}${R}+${cols[i - 1]}${rows.avT}` : '0', avBefore, { noTotal: true });
   const pbM = Y.map((y, i) => { const need = invTD[i] - avBefore[i]; return need <= 0 ? i * 12 : (y.avoidT > 0 && need <= y.avoidT ? i * 12 + Math.max(1, Math.ceil(12 * need / y.avoidT)) : ''); });
-  line('pb', 'Payback month, if reached this year', c => `IF(${c}${rows.invTD}-${c}${rows.avB}<=0,(${c}$4-1)*12,IF(AND(${c}${rows.avT}>0,${c}${rows.invTD}-${c}${rows.avB}<=${c}${rows.avT}),(${c}$4-1)*12+MAX(1,ROUNDUP(12*(${c}${rows.invTD}-${c}${rows.avB})/${c}${rows.avT},0)),""))`, pbM, { noTotal: true, fmt: 'num', indent: 1 });
-  line('pbH', 'Within the horizon', c => `IF(AND(${c}$5=1,ISNUMBER(${c}${rows.pb})),${c}${rows.pb},"")`, pbM.map((x, i) => i < as.years && x !== '' ? x : ''), { noTotal: true, fmt: 'num', indent: 1 });
-  R++; head('One-time and recurring');
-  line('one', 'One-time spend avoided', c => `${c}${rows.av0}+IF(${c}$4=1,Integration_Hours*Eng_Rate*Companies_Modeled*Avoid_Eng,0)`, Y.map(y => y.oneTime), { indent: 1 });
-  line('rec', 'Recurring spend avoided', c => `${c}${rows.avT}-${c}${rows.one}`, Y.map(y => y.avoidT - y.oneTime), { indent: 1 });
+  line('pb', 'Payback Month (If Reached)', c => `IF(${c}${rows.invTD}-${c}${rows.avB}<=0,(${c}$6-1)*12,IF(AND(${c}${rows.avT}>0,${c}${rows.invTD}-${c}${rows.avB}<=${c}${rows.avT}),(${c}$6-1)*12+MAX(1,ROUNDUP(12*(${c}${rows.invTD}-${c}${rows.avB})/${c}${rows.avT},0)),""))`, pbM, { noTotal: true, fmt: 'num' });
+  line('pbH', 'Payback Month (Within Horizon)', c => `IF(AND(${c}$7=1,ISNUMBER(${c}${rows.pb})),${c}${rows.pb},"")`, pbM.map((x, i) => i < as.years && x !== '' ? x : ''), { noTotal: true, fmt: 'num' });
+  section('One-Time vs. Recurring');
+  line('one', 'One-Time Avoided Spend', c => `${c}${rows.av0}+IF(${c}$6=1,Integration_Hours*Eng_Rate*Companies_Modeled*Avoid_Eng,0)`, Y.map(y => y.oneTime));
+  line('rec', 'Recurring Avoided Spend', c => `${c}${rows.avT}-${c}${rows.one}`, Y.map(y => y.avoidT - y.oneTime));
 
   // Summary
-  title(sum, 'Economic impact summary', '');
-  sum.set(1, 0, `${who} · ${P.label} · ${scen} case · ${as.years}-year view`, { f: `Inputs!C4&" · "&Profile&" · "&Scenario&" case · "&Horizon&"-year view"`, font: 'link' });
-  const g = (rr, label, val, f, o = {}) => { sum.set(rr - 1, 0, label, { font: o.bold ? 'bold' : o.key ? 'key' : 'base', border: o.total ? 'total' : 'bottom', indent: o.indent ? 1 : 0 }); sum.set(rr - 1, 1, val, { f, fmt: o.fmt || 'usd', font: o.font || (/!/.test(f) ? 'link' : 'base'), border: o.total ? 'total' : 'bottom' }); if (o.note) sum.set(rr - 1, 5, o.note, { font: 'note' }); };
-  band(sum, 4, 'Headline', 6);
-  g(5, 'Projected conventional spend, within the horizon', r.gross, `Model!I${rows.convT}`, { font: 'bigInk' });
-  g(6, 'Potential net savings with Vorixs', r.net, `Model!I${rows.net}`, { font: 'big', key: true });
-  g(7, 'Share of modeled spend', r.pct, 'IF(B5=0,0,B6/B5)', { fmt: 'pct' });
-  sum.set(4, 5, 'Spend avoided − licensing − implementation.', { font: 'note' });
-  band(sum, 9, 'Investment and net benefit, within the horizon', 6);
-  g(10, 'Gross potential avoidance', r.avoided, `Model!I${rows.avT}`);
-  g(11, 'Vorixs licensing', -r.lic, `-Model!I${rows.fee}`, { indent: true });
-  g(12, 'Implementation', -r.impl, `-Model!I${rows.impl}`, { indent: true });
-  g(13, 'Net potential savings', r.net, 'SUM(B10:B12)', { key: true, total: true, font: 'key' });
-  g(14, 'Total spend with Vorixs', r.withVx, `Model!I${rows.vxT}`);
-  g(15, 'Return on investment', r.roi || 0, 'IF(B11+B12=0,0,B13/-(B11+B12))', { fmt: 'mult' });
-  g(16, 'Payback', r.payback === null ? 'Beyond horizon' : r.payback, `IF(COUNT(Model!C${rows.pbH}:G${rows.pbH})=0,"Beyond horizon",MIN(Model!C${rows.pbH}:G${rows.pbH}))`, { fmt: 'months' });
-  g(17, 'Cost of delaying the migration', r.delayCost, 'IT_Budget*Migration_Pct*((1+Delay_Increase)^Delay_Years-1)*Companies_Modeled', { note: 'Extra cost of putting the migration off.' });
-  g(18, 'One-time spend avoided', r.oneTime, `Model!I${rows.one}`);
-  g(19, 'Recurring spend avoided, final year of the horizon', r.recurring, `INDEX(Model!C${rows.rec}:G${rows.rec},1,Horizon)`);
-  g(20, 'Recurring EBITDA improvement, final year', r.ebitda, `INDEX(Model!C${rows.rec}:G${rows.rec},1,Horizon)-INDEX(Model!C${rows.fee}:G${rows.fee},1,Horizon)`, { note: 'Recurring spend avoided less the licence.' });
-  g(21, 'Net savings after 1 year', r.cum1, `Model!C${rows.cumNet}`); g(22, 'Net savings after 3 years', r.cum3, `Model!E${rows.cumNet}`); g(23, 'Net savings after 5 years', r.cum5, `Model!G${rows.cumNet}`);
-  band(sum, 25, 'Kept separate from savings', 6);
-  g(26, 'Risk-adjusted breach benefit, a year', r.risk, 'Breach_Prob*Breach_Cost*Risk_Reduction*Companies_Modeled', { note: 'Chance × cost of a breach × risk reduction.' });
-  g(27, 'Partner contribution, a year', r.partner, 'Partner_Customers*Partner_Adoption*(Partner_Price-Partner_Delivery)', { note: 'New revenue for a partner, not a saving.' });
-  band(sum, 29, 'Where the savings come from, within the horizon', 6); hdr(sum, 30, ['Expense', 'Conventional', 'With Vorixs', 'Avoided', 'Avoided %', 'Status']);
-  cats.forEach((s, j) => { const rr = 30 + j, Rr = rr + 1;
-    sum.set(rr, 0, s.title, { border: 'bottom' }); sum.set(rr, 1, r.catConv[j], { f: `Model!I${rows['conv' + j]}`, fmt: 'usd', font: 'link', border: 'bottom' });
-    sum.set(rr, 2, r.catConv[j] - r.catAvoid[j], { f: `Model!I${rows['re' + j]}`, fmt: 'usd', font: 'link', border: 'bottom' }); sum.set(rr, 3, r.catAvoid[j], { f: `Model!I${rows['av' + j]}`, fmt: 'usd', font: 'link', border: 'bottom' });
-    sum.set(rr, 4, r.catConv[j] ? r.catAvoid[j] / r.catConv[j] : 0, { f: `IF(B${Rr}=0,0,D${Rr}/B${Rr})`, fmt: 'pct', border: 'bottom' }); sum.set(rr, 5, `${s.status} · pending validation`, { font: 'note', border: 'bottom' }); });
-  const tr = 30 + cats.length, Tr = tr + 1, sumC = k => r[k].reduce((a, b) => a + b, 0);
-  sum.set(tr, 0, 'Total', { font: 'bold', border: 'total' }); sum.set(tr, 1, sumC('catConv'), { f: `SUM(B31:B${Tr - 1})`, fmt: 'usd', font: 'bold', border: 'total' }); sum.set(tr, 2, sumC('catConv') - sumC('catAvoid'), { f: `SUM(C31:C${Tr - 1})`, fmt: 'usd', font: 'bold', border: 'total' });
-  sum.set(tr, 3, sumC('catAvoid'), { f: `SUM(D31:D${Tr - 1})`, fmt: 'usd', font: 'bold', border: 'total' }); sum.set(tr, 4, sumC('catConv') ? sumC('catAvoid') / sumC('catConv') : 0, { f: `IF(B${Tr}=0,0,D${Tr}/B${Tr})`, fmt: 'pct', font: 'bold', border: 'total' });
-  sum.set(tr + 1, 0, 'Check: avoided + remaining = conventional', { font: 'note' }); sum.set(tr + 1, 1, 'OK', { f: `IF(ABS(C${Tr}+D${Tr}-B${Tr})<1,"OK","Check")`, font: 'ok' });
-  band(sum, tr + 4, 'Vorixs capability behind each saving', 6);
-  cats.forEach((s, j) => { sum.set(tr + 4 + j, 0, s.title, { border: 'bottom' }); sum.set(tr + 4 + j, 1, s.cap, { font: 'note', border: 'bottom' }); for (let k = 2; k < 6; k++) sum.set(tr + 4 + j, k, '', { border: 'bottom' }); });
-  const fr = tr + 5 + cats.length;
-  sum.set(fr, 0, 'Indicative economics for discussion, not a quote. Each saving is pending technical validation on the client’s systems.', { font: 'note' });
-  sum.set(fr + 1, 0, 'Sources: BCG (Oct 2025; Dec 2026); IBM Cost of a Data Breach 2025; AWS, Microsoft and Aembit list prices (Dec 2026).', { font: 'note' });
+  head(sum, 'Summary', '');
+  sum.set(2, 0, `${who} | ${P.label} | ${scen} case | ${as.years}-year horizon | $ in thousands unless noted`, { f: `Inputs!C5&" | "&Profile&" | "&Scenario&" case | "&Horizon&"-year horizon | $ in thousands unless noted"`, font: 'sub' });
+  const g = (rr, label, val, f, o = {}) => { sum.set(rr - 1, 0, label, { font: o.bold ? 'bold' : 'base', border: o.border || 'none', indent: o.indent ? 1 : 0 }); sum.set(rr - 1, 1, val, { f, fmt: o.fmt || 'usdk', font: o.bold ? (/!/.test(f) ? 'linkB' : 'bold') : (/!/.test(f) ? 'link' : 'base'), border: o.border || 'none', align: 'right' }); };
+  hdr(sum, 5, ['Key Outputs', 'Value']);
+  g(6, 'Status Quo Spend (Horizon)', r.gross, `Model!I${rows.convT}`, { bold: true });
+  g(7, 'Net Savings with Vorixs (Horizon) (1)', r.net, `Model!I${rows.net}`, { bold: true, border: 'box' });
+  g(8, 'Net Savings as % of Status Quo Spend', r.pct, 'IF(B6=0,0,B7/B6)', { fmt: 'pct' });
+  g(9, 'Return on Investment (Net Savings / Investment)', r.roi || 0, 'IF(B13=0,0,B7/B13)', { fmt: 'mult' });
+  g(10, 'Payback (Months)', r.payback === null ? 'Beyond horizon' : r.payback, `IF(COUNT(Model!C${rows.pbH}:G${rows.pbH})=0,"Beyond horizon",MIN(Model!C${rows.pbH}:G${rows.pbH}))`, { fmt: 'num' });
+  hdr(sum, 12, ['Investment and Net Benefit (Horizon)', '']);
+  g(13, 'Total Vorixs Investment', r.invest, `Model!I${rows.inv}`);
+  g(14, 'Gross Avoided Spend', r.avoided, `Model!I${rows.avT}`);
+  g(15, 'Less: License Fees', -r.lic, `-Model!I${rows.fee}`, { indent: true });
+  g(16, 'Less: Implementation', -r.impl, `-Model!I${rows.impl}`, { indent: true });
+  g(17, 'Net Savings', r.net, 'SUM(B14:B16)', { bold: true, border: 'sub' });
+  g(18, 'Total Spend with Vorixs', r.withVx, `Model!I${rows.vxT}`);
+  g(19, 'Cost of Delaying the Migration (2)', r.delayCost, 'IT_Budget*Migration_Pct*((1+Delay_Increase)^Delay_Years-1)*Companies_Modeled');
+  g(20, 'One-Time Avoided Spend', r.oneTime, `Model!I${rows.one}`);
+  g(21, 'Recurring Avoided Spend (Final Year)', r.recurring, `INDEX(Model!C${rows.rec}:G${rows.rec},1,Horizon)`);
+  g(22, 'Recurring EBITDA Improvement (Final Year) (3)', r.ebitda, `INDEX(Model!C${rows.rec}:G${rows.rec},1,Horizon)-INDEX(Model!C${rows.fee}:G${rows.fee},1,Horizon)`);
+  g(23, 'Cumulative Net Savings: Year 1', r.cum1, `Model!C${rows.cumNet}`); g(24, 'Cumulative Net Savings: Year 3', r.cum3, `Model!E${rows.cumNet}`); g(25, 'Cumulative Net Savings: Year 5', r.cum5, `Model!G${rows.cumNet}`);
+  hdr(sum, 27, ['Excluded from Savings (Annual)', '']);
+  g(28, 'Risk-Adjusted Breach Benefit (4)', r.risk, 'Breach_Prob*Breach_Cost*Risk_Reduction*Companies_Modeled');
+  g(29, 'Partner Contribution (5)', r.partner, 'Partner_Customers*Partner_Adoption*(Partner_Price-Partner_Delivery)');
+  hdr(sum, 31, ['Savings by Category (Horizon)', 'Status Quo', 'With Vorixs', 'Avoided', '% Avoided', 'Status (6)']);
+  cats.forEach((s, j) => { const rr = 31 + j, Rr = rr + 1;
+    sum.set(rr, 0, AS_XL_SEC[s.id], { indent: 1 }); sum.set(rr, 1, r.catConv[j], { f: `Model!I${rows['conv' + j]}`, fmt: 'k', font: 'link' });
+    sum.set(rr, 2, r.catConv[j] - r.catAvoid[j], { f: `Model!I${rows['re' + j]}`, fmt: 'k', font: 'link' }); sum.set(rr, 3, r.catAvoid[j], { f: `Model!I${rows['av' + j]}`, fmt: 'k', font: 'link' });
+    sum.set(rr, 4, r.catConv[j] ? r.catAvoid[j] / r.catConv[j] : 0, { f: `IF(B${Rr}=0,0,D${Rr}/B${Rr})`, fmt: 'pct' }); sum.set(rr, 5, s.status, { font: 'sub', indent: 1 }); });
+  const tr = 31 + cats.length, Tr = tr + 1, sumC = k => r[k].reduce((a2, b2) => a2 + b2, 0);
+  sum.set(tr, 0, 'Total', { font: 'bold', border: 'sub' });
+  sum.set(tr, 1, sumC('catConv'), { f: `SUM(B32:B${Tr - 1})`, fmt: 'usdk', font: 'bold', border: 'sub' }); sum.set(tr, 2, sumC('catConv') - sumC('catAvoid'), { f: `SUM(C32:C${Tr - 1})`, fmt: 'usdk', font: 'bold', border: 'sub' });
+  sum.set(tr, 3, sumC('catAvoid'), { f: `SUM(D32:D${Tr - 1})`, fmt: 'usdk', font: 'bold', border: 'sub' }); sum.set(tr, 4, sumC('catConv') ? sumC('catAvoid') / sumC('catConv') : 0, { f: `IF(B${Tr}=0,0,D${Tr}/B${Tr})`, fmt: 'pct', font: 'bold', border: 'sub' }); sum.set(tr, 5, '', { border: 'sub' });
+  sum.set(tr + 1, 0, 'Check: Residual + Avoided = Status Quo', { font: 'sub' }); sum.set(tr + 1, 1, 'OK', { f: `IF(ABS(C${Tr}+D${Tr}-B${Tr})<1,"OK","ERROR")`, font: 'ok', align: 'right' });
+  ['(1) Net savings = avoided spend less Vorixs license fees and implementation.', '(2) Additional migration cost from deferring by the delay years on Inputs.', '(3) Recurring avoided spend less the annual license fee.', '(4) Breach probability x cost of a breach x assumed risk reduction; requires independent evidence.', '(5) New revenue for a commercial partner; not a cost saving.', '(6) Every saving is pending technical validation on the client\u2019s systems.', 'Sources: BCG (Oct 2025; Dec 2026); IBM Cost of a Data Breach 2025; AWS, Microsoft and Aembit list prices (Dec 2026). Indicative; not a quote.']
+    .forEach((t, i) => sum.set(tr + 3 + i, 0, t, { font: 'note' }));
 
-  // Vorixs pricing
-  title(pr, 'Vorixs pricing', 'Licensing is a small part of the economics. Every licence includes the full applicable cryptosystem.');
-  hdr(pr, 4, ['Licence', 'Annual price', '', 'Notes']);
-  [['Continuation', 50000, 'Continuation of protection at $50K a year.'], ['Enterprise', 150000, 'From $150K a year; priced on deployment breadth and scale.'], ['Universal', 'Custom', 'Custom pricing.'], ['Commercial & Strategic', 'Custom', 'Custom pricing, including commercial rights.']]
-    .forEach(([l, p, n], i) => { pr.set(4 + i, 0, l, { border: 'bottom' }); pr.set(4 + i, 1, p, { fmt: 'usd', font: 'input', border: 'bottom', align: 'right' }); pr.set(4 + i, 2, '', { border: 'bottom' }); pr.set(4 + i, 3, n, { font: 'note', border: 'bottom' }); });
-  pr.set(9, 0, 'Selected licence', { font: 'bold' }); const tRef = pr.set(9, 1, AS_TIERS[as.tier][0], { font: 'input', fill: 'key', border: 'box' }); pr.list(tRef, Object.values(AS_TIERS).map(t => t[0]));
-  const pl = (rr, label, val, f, fmt = 'usd', o = {}) => { pr.set(rr - 1, 0, label, { font: o.key ? 'key' : 'base', border: o.total ? 'total' : 'bottom' }); pr.set(rr - 1, 1, val, { f, fmt, font: o.key ? 'key' : /!|_/.test(f) && !/[*+]/.test(f) ? 'link' : 'base', border: o.total ? 'total' : 'bottom' }); if (o.note) pr.set(rr - 1, 3, o.note, { font: 'note' }); };
-  pl(11, 'Annual licence per company', v.fee, 'Licence_Fee', 'usd', { note: 'Enter the proposed annual investment on Inputs (Investment in Vorixs).' });
-  pl(12, 'Companies modeled', r.m, 'Companies_Modeled', 'num');
-  pl(13, 'Annual licence, total', v.fee * r.m, 'B11*B12');
-  pl(14, 'One-time implementation, total', v.impl * r.m, 'Implementation_Fee*Companies_Modeled');
-  pl(15, 'Licensing within the horizon', r.lic, `Model!I${rows.fee}`);
-  pl(16, 'Spend avoided within the horizon', r.avoided, `Model!I${rows.avT}`);
-  pl(17, 'Vorixs share of the value', r.avoided ? r.lic / r.avoided : 0, 'IF(B16=0,0,B15/B16)', 'pct', { key: true, note: 'Licensing as a share of the spend Vorixs could avoid: the value-based check.' });
-  pl(18, 'Client keeps', r.avoided ? 1 - r.lic / r.avoided : 0, '1-B17', 'pct', { total: true });
-  band(pr, 20, 'How Vorixs is priced', 4);
-  ['Pricing depends on deployment breadth, technology scale, economic value and commercial rights.', 'Clients expand protection within their contracted technology estate without separate feature or per-agent fees.', 'Figures here are indicative, not a quote.']
-    .forEach((t, i) => pr.set(20 + i, 0, t, {}));
-  pr.set(24, 0, 'Internal (deal desk only): Universal reference $250,000 a year. Discounts, terms and approvals sit in the app under Full analysis → Licensing & Pricing.', { font: 'note' });
+  // Pricing
+  head(pr, 'Pricing', `${who} | Licensing is a small part of the economics; every license includes the full applicable cryptosystem`);
+  hdr(pr, 5, ['License', 'Annual Price', '', 'Comment']);
+  [['Continuation', 50000, 'Fixed annual price.'], ['Enterprise', 150000, 'Starting price; set by deployment breadth and scale.'], ['Universal', 'Custom', 'Custom pricing.'], ['Commercial & Strategic', 'Custom', 'Custom pricing, including commercial rights.']]
+    .forEach(([l, p2, n], i) => { pr.set(5 + i, 0, l, { indent: 1 }); pr.set(5 + i, 1, p2, { fmt: 'usd', font: 'input', align: 'right' }); pr.set(5 + i, 3, n, { font: 'note' }); });
+  pr.set(10, 0, 'Selected License', { font: 'bold' }); const tRef = pr.set(10, 1, AS_TIERS[as.tier][0], { font: 'input', fill: 'key', border: 'box' }); pr.list(tRef, Object.values(AS_TIERS).map(t => t[0]));
+  const pl = (rr, label, val, f, fmt = 'usd', o = {}) => { pr.set(rr - 1, 0, label, { font: o.bold ? 'bold' : 'base', border: o.border || 'none', indent: o.indent ? 1 : 0 }); pr.set(rr - 1, 1, val, { f, fmt, font: o.bold ? 'bold' : (/^[A-Z][A-Za-z_]+$|!/.test(f) ? 'link' : 'base'), border: o.border || 'none' }); if (o.note) pr.set(rr - 1, 3, o.note, { font: 'note' }); };
+  pl(13, 'Annual License per Company', v.fee, 'License_Fee', 'usd', { note: 'Enter the proposed annual investment on Inputs (Vorixs Investment).' });
+  pl(14, 'Companies Modeled', r.m, 'Companies_Modeled', 'num');
+  pl(15, 'Annual License, Total', v.fee * r.m, 'B13*B14', 'usd', { border: 'sub', bold: true });
+  pl(16, 'One-Time Implementation, Total', v.impl * r.m, 'Implementation_Fee*Companies_Modeled');
+  pl(18, 'License Fees (Horizon)', r.lic, `Model!I${rows.fee}`);
+  pl(19, 'Gross Avoided Spend (Horizon)', r.avoided, `Model!I${rows.avT}`);
+  pl(20, 'Vorixs Share of Value', r.avoided ? r.lic / r.avoided : 0, 'IF(B19=0,0,B18/B19)', 'pct', { bold: true, border: 'box', note: 'License fees as a share of the spend Vorixs could avoid.' });
+  pl(21, 'Client Retains', r.avoided ? 1 - r.lic / r.avoided : 0, '1-B20', 'pct');
+  band(pr, 23, 'Pricing Principles', 4);
+  ['Priced on deployment breadth, technology scale, economic value and commercial rights.', 'No separate feature or per-agent fees within the contracted technology estate.', 'Indicative; not a quote.'].forEach((t, i) => pr.set(23 + i, 0, t, { indent: 1 }));
+  pr.set(27, 0, 'Internal (deal desk only): Universal reference $250,000 a year. Discounts, terms and approvals: Full analysis, Licensing & Pricing.', { font: 'note' });
 
   // Cover
-  cover.set(1, 1, 'VORIXS', { font: 'head' }); cover.set(2, 1, 'Economic impact model', { font: 'title' });
-  cover.set(3, 1, `${who} · ${P.label} · ${scen} case · ${as.years}-year view`, { font: 'sub' });
-  cover.set(4, 1, `Prepared ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} · Analysis ${analysisId()}`, { font: 'sub' });
-  band(cover, 7, '', 3); cover.set(6, 1, 'Contents', { font: 'band', fill: 'band' });
-  [['Summary', 'Headline results: conventional spend, net savings, return, payback, savings by expense'], ['Inputs', 'Every assumption, with its source. Change the blue cells; pick profile, scenario and horizon in the yellow cells'], ['Model', 'Annual build over five years: conventional spend, avoided, remaining, Vorixs investment, delay path, payback'], ['Vorixs pricing', 'Licensing framework, selected licence and the Vorixs share of the value']]
-    .forEach(([a, b], i) => { cover.set(7 + i, 1, a, { font: 'bold', border: 'bottom' }); cover.set(7 + i, 2, b, { border: 'bottom' }); });
-  band(cover, 13, '', 3); cover.set(12, 1, 'How to read it', { font: 'band', fill: 'band' });
-  cover.set(13, 1, 'Blue text', { font: 'input', border: 'bottom' }); cover.set(13, 2, 'Inputs you can change', { border: 'bottom' });
-  cover.set(14, 1, 'Black text', { font: 'bold', border: 'bottom' }); cover.set(14, 2, 'Calculations; do not overwrite', { border: 'bottom' });
-  cover.set(15, 1, 'Green text', { font: 'link', border: 'bottom' }); cover.set(15, 2, 'Links to another sheet', { border: 'bottom' });
-  cover.set(16, 1, 'Yellow cells', { fill: 'key', border: 'bottom' }); cover.set(16, 2, 'Key levers: client profile, scenario, horizon, client overrides', { border: 'bottom' });
-  cover.set(18, 1, 'Indicative economics for discussion, not a quote. Breach exposure and partner revenue are never added to savings. Each saving is pending technical validation on the client’s systems.', { font: 'note' });
+  cover.set(1, 1, 'Vorixs', { font: 'brand' }); cover.set(2, 1, 'Economic Impact Model', { font: 'title' });
+  cover.set(3, 1, who, { font: 'bold' }); cover.set(4, 1, `${P.label} | ${scen} case | ${as.years}-year horizon`, { font: 'sub' });
+  cover.set(5, 1, `Prepared ${date} | Analysis ${analysisId()} | Confidential`, { font: 'sub' });
+  hdr(cover, 8, ['', 'Tab', 'Description']);
+  [['Summary', 'Key outputs, investment and net benefit, savings by category'], ['Inputs', 'All assumptions with sources; scenario, profile and horizon selectors'], ['Model', 'Five-year annual build: status quo, avoided, residual, investment, delay case, payback'], ['Pricing', 'License framework, selected license and Vorixs share of value']]
+    .forEach(([a, b], i) => { cover.set(8 + i, 1, a, { font: 'bold' }); cover.set(8 + i, 2, b, {}); });
+  hdr(cover, 14, ['', 'Format', 'Meaning']);
+  cover.set(14, 1, '1,000', { font: 'input' }); cover.set(14, 2, 'Hard-coded input', {});
+  cover.set(15, 1, '1,000', { font: 'base' }); cover.set(15, 2, 'Formula', {});
+  cover.set(16, 1, '1,000', { font: 'link' }); cover.set(16, 2, 'Link to another tab', {});
+  cover.set(17, 1, '1,000', { fill: 'key', font: 'input' }); cover.set(17, 2, 'Key driver or override', {});
+  cover.set(19, 1, 'Indicative economics for discussion purposes only; not a quote. Savings exclude breach exposure and partner revenue and are pending technical validation.', { font: 'note' });
   return B.build();
+}
+
+// Upload: read an edited Excel model (the Inputs and Pricing tabs) back into the assessment
+async function asUpload(file) {
+  let wbk; try { wbk = await XL.read(await file.arrayBuffer()); } catch (err) { console.error(err); toast('That file could not be read. Upload a Vorixs Excel model (.xlsx).'); return; }
+  const inp = wbk.sheets[AS_XL_SHEET_INPUTS], N = wbk.names;
+  if (!inp || !N.Scenario || !Object.values(AS_XL_NAMES).every(k => N[k])) { toast('This is not a Vorixs economic model. Download one with Excel model first.'); return; }
+  const cell = n => (wbk.sheets[N[n].sheet] || {})[N[n].ref];
+  const prof = Object.entries(AS_PROFILES).find(([, p]) => p.label === cell('Profile'));
+  const scen = ['Conservative', 'Base', 'Upside'].indexOf(cell('Scenario')), ci = scen < 0 ? 1 : scen;
+  const as = asDefaults(prof ? prof[0] : 'enterprise', ['conservative', 'base', 'upside'][ci]);
+  as.customer = String(inp.C5 ?? '').slice(0, 120); if (/^Illustrative /.test(as.customer)) as.customer = '';
+  const yrs = +cell('Horizon'); as.years = [1, 3, 5].includes(yrs) ? yrs : 5;
+  let changed = 0, custom = false;
+  Object.entries(AS_XL_NAMES).forEach(([k, nm]) => {
+    const f = AS_FIELDS[k], row = N[nm].row, sc = f[5] === '%' ? 100 : 1, num = x => typeof x === 'number' && isFinite(x) ? x : null;
+    const over = num(inp['F' + row]), caseVal = AS_CASE[k] ? num(inp[['C', 'D', 'E'][ci] + row]) : null;
+    let x = over !== null ? over : caseVal !== null ? caseVal : num(inp['G' + row]); if (x === null) return;
+    x = Math.min(f[3], Math.max(f[2], x * sc)); x = Math.round(x * 1e6) / 1e6;
+    const base = AS_CASE[k] ? AS_CASE[k][ci] : as.v[k];
+    if (Math.abs(x - base) > 1e-9) { as.src[k] = 'client'; changed++; if (AS_CASE[k]) custom = true; }
+    as.v[k] = x;
+  });
+  if (custom) as.scenario = 'custom';
+  const pr = wbk.sheets.Pricing, tier = pr && Object.entries(AS_TIERS).find(([, t]) => t[0] === pr.B11); if (tier) as.tier = tier[0];
+  S.as = as; audit('Excel model uploaded', `${file.name}: ${changed} value${changed === 1 ? '' : 's'} differ from the template`); renderMain(); window.scrollTo(0, 0);
+  toast(`Loaded ${file.name}`);
 }
 
 
@@ -2371,6 +2424,10 @@ async function download(filename, data) {
 }
 function csvModel() {
   const q = v => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+  return modelRows().map(r => r.map(q).join(',')).join('\n');
+}
+// The full model's figures as rows (section, item, value): used by the Excel download (and the CSV, kept for compatibility)
+function modelRows() {
   const out = [['Section', 'Item', 'Value'], ['Export', 'Generated', new Date().toLocaleString('en-US')], ['Export', 'Scenario', scenarioName()], ['Export', 'Display basis', { validated: 'Validated only', confirmed: 'Validated + customer-confirmed', all: 'All modeled' }[S.display]], ['Export', 'Status', isDraft() ? 'DRAFT: pricing pending approval' : custAdjusted() ? 'Investment adjusted by viewer' : 'Final']];
   const show = riskShown(), evok = evShow();
   const hideEv = k => !evok && /^(ebitda(Y\d)?|ev(Y\d)?|marginBps|grossBudget|evBasis|ebitdaMargin.*)$/.test(k);
@@ -2392,7 +2449,30 @@ function csvModel() {
     else { out.push(['Cohort table', 'Cohort | companies | revenue per company | savings per company | fee per company | net benefit vs alternative per company | cohort net benefit vs alternative', '']);
       R.cohorts.forEach(c => out.push(['Cohort: ' + c.label, [c.n, c.revenuePerCo, c.perCo.annualGross, c.perCo.annualInvestment, c.perCo.ebitdaVsAlt, C.r2(c.perCo.ebitdaVsAlt * c.n)].join(' | '), C.r2(c.perCo.ebitdaVsAlt * c.n)])); }
   }
-  return out.map(r => r.map(q).join(',')).join('\n');
+  return out;
+}
+// Excel version of the full model export: the same figures, laid out by section, with years side by side
+function modelXlsx() {
+  const rows = modelRows().slice(1), B = XL.book(), human = k => { const t = String(k).replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const fmtOf = v => typeof v !== 'number' ? 'gen' : Math.abs(v) >= 100 || Number.isInteger(v) ? 'num' : 'dec';
+  const sh = B.sheet('Model data', { widths: [34, 64, 18], freeze: [5, 0] });
+  sh.set(0, 0, 'Vorixs', { font: 'brand' }); sh.set(1, 0, 'Model Export', { font: 'title' }); sh.set(2, 0, `${scenarioName()} | ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} | Values from the detailed model`, { font: 'sub' });
+  ['Section', 'Item', 'Value'].forEach((l, i) => sh.set(4, i, l, { font: 'band', fill: 'band', align: i === 2 ? 'right' : '' }));
+  let r = 5, last = '';
+  const yearRows = {}, years = new Set();
+  rows.forEach(([sec, item, val]) => {
+    const m = /^Year (\d+)$/.exec(sec); if (m) { years.add(+m[1]); (yearRows[item] = yearRows[item] || {})[+m[1]] = val; return; }
+    if (sec !== last) { if (last) r++; for (let i = 0; i < 3; i++) sh.set(r, i, i ? '' : sec, { font: 'head', fill: 'soft' }); r++; last = sec; }
+    sh.set(r, 0, '', {}); sh.set(r, 1, /^[a-z]/.test(item) ? human(item) : item, { indent: 1 }); sh.set(r, 2, typeof val === 'number' ? val : (val ?? ''), { fmt: fmtOf(val), align: 'right' }); r++;
+  });
+  const ys = [...years].sort((a, b) => a - b);
+  if (ys.length) {
+    const an = B.sheet('Annual', { widths: [40].concat(ys.map(() => 15)), freeze: [5, 1], landscape: true });
+    an.set(0, 0, 'Vorixs', { font: 'brand' }); an.set(1, 0, 'Annual Detail', { font: 'title' }); an.set(2, 0, scenarioName(), { font: 'sub' });
+    ['Item'].concat(ys.map(y => 'Year ' + y)).forEach((l, i) => an.set(4, i, l, { font: 'band', fill: 'band', align: i ? 'right' : '' }));
+    Object.entries(yearRows).forEach(([item, byY], i) => { an.set(5 + i, 0, human(item), {}); ys.forEach((y, j) => { const v = byY[y]; an.set(5 + i, 1 + j, typeof v === 'number' ? v : (v ?? ''), { fmt: fmtOf(v), align: 'right' }); }); });
+  }
+  return B.build();
 }
 function summaryHtml() {
   const css = [...document.querySelectorAll('style')].map(s => s.textContent).join('\n');
@@ -2479,6 +2559,7 @@ document.addEventListener('click', async e => {
   if (a === 'as-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', asOnePager()); audit('One-pager downloaded', asState().customer || AS_PROFILES[asState().profile].label); await autoKeep('One-pager downloaded'); return; }
   if (a === 'as-doc') { await download('Vorixs-assessment-' + analysisId() + '.html', asDoc()); audit('Assessment downloaded', asState().customer || AS_PROFILES[asState().profile].label); await autoKeep('Assessment downloaded'); return; }
   if (a === 'as-csv') { await download('Vorixs-assessment-model-' + analysisId() + '.csv', asCsv()); await autoKeep('Assessment model downloaded'); return; }
+  if (a === 'as-upload') { const f = document.createElement('input'); f.type = 'file'; f.accept = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; f.onchange = () => { if (f.files && f.files[0]) asUpload(f.files[0]); }; f.click(); return; }
   if (a === 'as-xlsx') { let file; try { file = asXlsx(); } catch (err) { console.error(err); toast('The Excel model could not be built.'); return; } await download('Vorixs-economic-model-' + analysisId() + '.xlsx', file); audit('Excel model downloaded', asState().customer || AS_PROFILES[asState().profile].label); await autoKeep('Excel model downloaded'); return; }
   if (a === 'as-print') { asPrint(); audit('One-pager printed', asState().customer || AS_PROFILES[asState().profile].label); return; }
   if (a === 'as-edit-inv') { const d = [...document.querySelectorAll('details.as-sec')].find(x => x.querySelector('#asn-fee')); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const f = $('asn-fee'); if (f) f.focus(); }, 400); } return; }
@@ -2515,6 +2596,7 @@ document.addEventListener('click', async e => {
   if (a === 'agentdemo') { const x = D.agentExample; Object.assign(S.ent.agents, { current: x.current, growth: x.growth, price: x.price, listDiscount: 0, cap: null, basis: 'per-agent', avoidable: x.avoidable }); audit('Preset', 'Spec agent example'); renderMain(); toast('Spec example loaded: license is set separately'); return; }
   if (a === 'msp-preset') { Object.assign(S.ent.revenue, clone(D.mspModel)); S.ent.modules.revenue = true; audit('Preset', 'Titan illustrative distribution' || 'Illustrative MSP distribution'); renderMain(); return; }
   if (a === 'dl-html') { await download('Vorixs-financial-summary.html', summaryHtml()); await autoKeep('Summary downloaded'); return; }
+  if (a === 'dl-xlsx') { let file; try { file = modelXlsx(); } catch (err) { console.error(err); toast('The Excel file could not be built.'); return; } await download('Vorixs-model-' + analysisId() + '.xlsx', file); await autoKeep('Model exported'); return; }
   if (a === 'dl-csv') { await download('Vorixs-model.csv', csvModel()); await autoKeep('Model exported'); return; }
   if (a === 'copy-sum') { try { await navigator.clipboard.writeText(summaryText()); audit('Export', 'Summary copied'); toast('Summary copied'); await autoKeep('Summary copied'); } catch (_) { toast('Copy was blocked by the browser'); } return; }
   if (a === 'dlg-x') { $('dlg').close(); return; }

@@ -127,6 +127,16 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 57 | Print / PDF | Prints the one-page summary (exactly one Letter page), not the web page. The full assessment prints to clean Letter pages with no split rows. |
 | 58 | Pricing on the assessment | A Vorixs investment card under the headline: licence, implementation, total over the horizon and the Vorixs share of the value; "Change the price" jumps to the licence input; on the deal desk, "Pricing and approvals" opens Full analysis → Licensing & Pricing with the client carried over. Scenario switching moves only the scenario-linked values, the same in the app and in Excel. |
 
+## Decided: 17 Dec 2026 (overnight fixes)
+
+| # | Decision | Choice |
+|---|---|---|
+| 59 | Excel model look | Standard bank-model layout: Arial throughout, title-case labels, $ in thousands (display only; values stay in dollars), returns as multiples, gray section rows, single rule on subtotals and double rule on net savings, numbered footnotes, balance check. Tabs: Cover, Summary, Inputs, Model, Pricing. American spelling ("license") throughout the app. |
+| 60 | One PDF | Print / PDF removed from the assessment: the one-pager is the PDF (its file has a "Print or save as PDF" button and prints to exactly one Letter page). |
+| 61 | Full assessment for PDF | Page-aware: page 1 is the cover band, why act now and what it could cost; section 03 and section 05 start on new pages; section 04 is never split, so no orphaned lines. |
+| 62 | Excel everywhere | The Simple view and Full analysis "Download model (CSV)" became "Download model (Excel)": every figure from the detailed model, by section, with years side by side on an Annual tab. |
+| 63 | Upload | "Upload Excel model" on the assessment reads an edited model back (client, profile, scenario, horizon, every input and the selected license). Tested with files re-saved by a spreadsheet app and by a script: the app's numbers match the spreadsheet exactly. |
+
 **Illustrative until Vorixs confirms (flagged for Aaron):** migration cost per TB (derived from the template migration budget ÷ template TB), latency factors (batch 0.75, interactive 1.0, real-time 1.5), security-level factors (standard 1.0, high 1.3, regulated 1.7), template data volumes by company type, and the 10% a year cost of delaying migration. The PE headline cites one breach at $10.22M (IBM 2025, US average) as context only, not in totals; per-company migration uses the library templates ($150K–$10M by company type), not the $10–50M figure from the PE conversation, pending Aaron's decision.
 
 ## Flagged benchmarks (16 Dec 2026)

@@ -30,15 +30,16 @@ const XL = (() => {
   // Style table. Fonts, fills, borders and number formats are named; a cell style is any combination.
   const FONTS = { base: '<sz val="10"/><color rgb="FF101B30"/><name val="Arial"/>', bold: '<b/><sz val="10"/><color rgb="FF101B30"/><name val="Arial"/>',
     input: '<sz val="10"/><color rgb="FF0000FF"/><name val="Arial"/>', link: '<sz val="10"/><color rgb="FF008000"/><name val="Arial"/>',
-    title: '<b/><sz val="18"/><color rgb="FF171C59"/><name val="Georgia"/>', sub: '<sz val="10"/><color rgb="FF586378"/><name val="Arial"/>',
-    band: '<b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/>', note: '<i/><sz val="9"/><color rgb="FF586378"/><name val="Arial"/>',
-    key: '<b/><sz val="11"/><color rgb="FF2338B5"/><name val="Arial"/>', head: '<b/><sz val="11"/><color rgb="FF171C59"/><name val="Arial"/>',
-    big: '<b/><sz val="16"/><color rgb="FF2338B5"/><name val="Georgia"/>', bigInk: '<b/><sz val="16"/><color rgb="FF101B30"/><name val="Georgia"/>', ok: '<b/><sz val="10"/><color rgb="FF0F6E56"/><name val="Arial"/>' };
-  const FILLS = { none: null, band: 'FF171C59', soft: 'FFEEF2FC', key: 'FFFFF2CC', canvas: 'FFF5F6FA', cobalt: 'FF2338B5' };
-  const BORDERS = { none: '<left/><right/><top/><bottom/><diagonal/>', bottom: '<left/><right/><top/><bottom style="thin"><color rgb="FFDCE4EF"/></bottom><diagonal/>',
-    total: '<left/><right/><top style="thin"><color rgb="FF101B30"/></top><bottom style="double"><color rgb="FF101B30"/></bottom><diagonal/>', box: '<left style="thin"><color rgb="FFB8CEF5"/></left><right style="thin"><color rgb="FFB8CEF5"/></right><top style="thin"><color rgb="FFB8CEF5"/></top><bottom style="thin"><color rgb="FFB8CEF5"/></bottom><diagonal/>' };
+    title: '<b/><sz val="14"/><color rgb="FF000000"/><name val="Arial"/>', sub: '<sz val="9"/><color rgb="FF595959"/><name val="Arial"/>',
+    band: '<b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/>', note: '<sz val="8"/><color rgb="FF595959"/><name val="Arial"/>',
+    key: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>', head: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>',
+    big: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>', bigInk: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>', ok: '<b/><sz val="10"/><color rgb="FF008000"/><name val="Arial"/>',
+    linkB: '<b/><sz val="10"/><color rgb="FF008000"/><name val="Arial"/>', brand: '<b/><sz val="11"/><color rgb="FF000000"/><name val="Arial"/>' };
+  const FILLS = { none: null, band: 'FF1F2A44', soft: 'FFF2F2F2', key: 'FFFFFF99', canvas: 'FFF5F6FA', cobalt: 'FF2338B5' };
+  const BORDERS = { none: '<left/><right/><top/><bottom/><diagonal/>', bottom: '<left/><right/><top/><bottom/><diagonal/>', sub: '<left/><right/><top style="thin"><color rgb="FF000000"/></top><bottom/><diagonal/>',
+    total: '<left/><right/><top style="thin"><color rgb="FF101B30"/></top><bottom style="double"><color rgb="FF101B30"/></bottom><diagonal/>', box: '<left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/>' };
   const FMTS = { gen: 0, usd: '$#,##0_);($#,##0);"–"_)', usd2: '$#,##0.00_);($#,##0.00);"–"_)', pct: '0.0%_);(0.0%);"–"_)', pct2: '0.00%_);(0.00%);"–"_)', num: '#,##0_);(#,##0);"–"_)',
-    num1: '#,##0.0_);(#,##0.0);"–"_)', year: '"Year "0', yrs: '0" yrs"', mult: '0%', months: '0" months"', text: '@' };
+    num1: '#,##0.0_);(#,##0.0);"–"_)', year: '"Year "0', yrs: '0" yrs"', mult: '0.0"x"', months: '0" mos"', text: '@', dec: '#,##0.00_);(#,##0.00);"–"_)', k: '#,##0,_);(#,##0,);"–"_)', usdk: '$#,##0,_);($#,##0,);"–"_)' };
   const fontKeys = Object.keys(FONTS), fillKeys = Object.keys(FILLS), borderKeys = Object.keys(BORDERS), fmtKeys = Object.keys(FMTS);
   function book() {
     const sheets = [], names = [], xfs = [], xfIdx = {};
@@ -70,7 +71,7 @@ const XL = (() => {
           + (merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '')
           + (dv.length ? `<dataValidations count="${dv.length}">${dv.map(d => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${d.sqref}"><formula1>"${x(d.items.join(','))}"</formula1></dataValidation>`).join('')}</dataValidations>` : '')
           + `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="${opts.landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`
-          + `<headerFooter><oddFooter>&amp;L&amp;8Vorixs · ${x(name)}&amp;R&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
+          + `<headerFooter><oddFooter>&amp;L&amp;8Vorixs | ${x(name)} | Confidential&amp;R&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
       };
       sheets.push(sh); return sh;
     }
@@ -101,5 +102,38 @@ const XL = (() => {
     }
     return { sheet, name, build, ref };
   }
-  return { book, ref, col };
+  // Reader: enough of the format to pull cell values and defined names back out of a workbook saved by Excel, Numbers or Sheets
+  async function read(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), dec = new TextDecoder();
+    let eocd = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('not a zip');
+    const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true); const files = {};
+    for (let i = 0; i < n; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('bad zip');
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); files[name] = { method, csize, lo }; p += 46 + nl + el + cl;
+    }
+    const text = async name => {
+      const f = files[name] || files[Object.keys(files).find(k => k.toLowerCase() === name.toLowerCase())]; if (!f) return null;
+      const start = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true), raw = u8.subarray(start, start + f.csize);
+      if (f.method === 0) return dec.decode(raw);
+      if (f.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('unsupported compression');
+      const out = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); return dec.decode(out);
+    };
+    const xml = t => new DOMParser().parseFromString(t, 'application/xml');
+    const wb = xml(await text('xl/workbook.xml')), rels = xml(await text('xl/_rels/workbook.xml.rels'));
+    const target = {}; [...rels.getElementsByTagName('Relationship')].forEach(r => { target[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    const ss = []; const sst = await text('xl/sharedStrings.xml'); if (sst) [...xml(sst).getElementsByTagName('si')].forEach(si => ss.push([...si.getElementsByTagName('t')].map(t => t.textContent).join('')));
+    const sheets = {};
+    for (const sh of [...wb.getElementsByTagName('sheet')]) {
+      const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'); let t = target[rid] || ''; t = t.replace(/^\/?xl\//, '').replace(/^\//, '');
+      const doc = await text('xl/' + t); if (!doc) continue; const cells = {};
+      [...xml(doc).getElementsByTagName('c')].forEach(c => { const r = c.getAttribute('r'), ty = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('is')[0];
+        cells[r] = ty === 's' ? ss[+(v && v.textContent)] : ty === 'inlineStr' ? (is ? [...is.getElementsByTagName('t')].map(x => x.textContent).join('') : '') : ty === 'str' || ty === 'e' ? (v ? v.textContent : '') : ty === 'b' ? (v && v.textContent === '1') : v ? +v.textContent : null; });
+      sheets[sh.getAttribute('name')] = cells;
+    }
+    const names = {}; [...wb.getElementsByTagName('definedName')].forEach(d => { const m = /^'?(.+?)'?!\$?([A-Z]+)\$?(\d+)$/.exec(d.textContent.trim()); if (m) names[d.getAttribute('name')] = { sheet: m[1], ref: m[2] + m[3], col: m[2], row: +m[3] }; });
+    return { sheets, names };
+  }
+  return { book, ref, col, read };
 })();
