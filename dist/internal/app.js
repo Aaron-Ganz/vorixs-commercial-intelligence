@@ -363,7 +363,7 @@ function asTop() {
     <div class="tool${pe ? ' pe' : ''}"><div><label for="as-cust">Client</label><input class="asf" id="as-cust" data-k="customer" type="text" placeholder="Client name" value="${esc(as.customer)}" maxlength="120"></div>
     <div><label for="as-prof">Client type</label><select class="asf" id="as-prof" data-k="profile">${Object.entries(AS_PROFILES).map(([k, p]) => `<option value="${k}"${as.profile === k ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
     <div><label for="as-yrs">Years</label><select class="asf" id="as-yrs" data-k="years">${[1, 3, 5].map(n => `<option value="${n}"${as.years === n ? ' selected' : ''}>${yrsTxt(n)}</option>`).join('')}</select></div>
-    <div><label for="as-scn">Scenario</label><select class="asf" id="as-scn" data-k="scenario">${['conservative', 'base', 'upside', 'custom'].map(s => `<option value="${s}"${as.scenario === s ? ' selected' : ''}${s === 'custom' && as.scenario !== 'custom' ? ' disabled' : ''}>${SCEN[s]}</option>`).join('')}</select></div>${pe}</div></div></section>
+    <div><label for="as-scn">Scenario</label><select class="asf" id="as-scn" data-k="scenario">${['conservative', 'base', 'upside', 'custom'].map(s => `<option value="${s}"${as.scenario === s ? ' selected' : ''}${s === 'custom' && as.scenario !== 'custom' ? ' disabled' : ''}>${SCEN[s]}</option>`).join('')}</select></div>${pe}</div>${teamBar() + ''}</div></section>
   <div class="mini" id="asMini" aria-live="polite"></div>`;
 }
 function renderMain() {
@@ -425,14 +425,112 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act, as = asState();
   if (a === 'as-preset') { asSet(b.dataset.k, b.dataset.v, 'p'); return; }
   if (a === 'as-reset') { S.as = Object.assign(asDefaults(as.profile, 'base'), { customer: as.customer, years: as.years }); toast('Defaults restored'); renderMain(); return; }
-  if (a === 'as-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', asOnePager()); return; }
-  if (a === 'as-xlsx') { let file; try { file = asXlsx(); } catch (err) { console.error(err); toast('The Excel model could not be built.'); return; } await download('Vorixs-economic-model-' + analysisId() + '.xlsx', file); return; }
+  if (a === 'as-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', asOnePager()); await autoKeep('One-pager downloaded'); return; }
+  if (a === 'as-xlsx') { let file; try { file = asXlsx(); } catch (err) { console.error(err); toast('The Excel model could not be built.'); return; } await download('Vorixs-economic-model-' + analysisId() + '.xlsx', file); await autoKeep('Excel model downloaded'); return; }
   if (a === 'as-upload') {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; inp.style.display = 'none';
     inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) asUpload(f); });
     document.body.appendChild(inp); inp.click(); return;
   }
 });
+
+
+/* ---------- Client versions (deal desk only) ----------
+   Anyone on the team can save the assessment for a client. Every save is a new, dated version with who saved it;
+   nothing is overwritten. Kept in the deal desk's team database (collection "assessments"); the retired pricing app's
+   "scenarios" are left untouched. Downloading a one-pager or Excel model for a named client keeps a version too. */
+let DB = null, USER = null, ME = null, SAVED = [], SAVED_OK = false, SESSIONV = {};
+const asJSON = () => JSON.stringify(S.as);
+function teamBar() {
+  const cur = SAVED.find(x => x.id === S.curId);
+  return `<div class="team"><span class="cur" id="teamCur">${cur ? `Saved as <b>${esc(cur.name)}</b> · version ${esc(String(cur.versions || 1))}` : 'Not saved yet'}</span>
+    <button type="button" class="btn" data-act="sv-save">Save version</button><button type="button" class="btn" data-act="sv-open">Saved clients</button></div>`;
+}
+function updateTeam() { const el = $('teamCur'); if (!el) return; const cur = SAVED.find(x => x.id === S.curId); if (cur) { el.textContent = ''; el.append('Saved as ', Object.assign(document.createElement('b'), { textContent: cur.name }), ` · version ${cur.versions || 1}`); } else el.textContent = 'Not saved yet'; }
+function dlg(html) { $('dlg-in').innerHTML = html; const d = $('dlg'); try { d.showModal(); } catch (_) { d.setAttribute('open', ''); } }
+function dlgClose() { const d = $('dlg'); try { d.close(); } catch (_) { d.removeAttribute('open'); } }
+async function namesOf(ids) {
+  const out = {}, u = [...new Set(ids.filter(Boolean))];
+  if (USER && u.length) { try { const ps = await USER.profiles(u); u.forEach(k => { out[k] = (ps[k] && ps[k].name) || ''; }); } catch (_) { } }
+  return k => (k && (out[k] || (k === ME ? 'You' : 'A teammate'))) || 'Unknown';
+}
+const when = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+async function saveVersion({ name, note, separate, auto }) {
+  const head0 = !separate && SAVED.find(x => x.id === S.curId), now = Date.now(), as = asState();
+  const id = head0 ? head0.id : 'a-' + now.toString(36) + Math.random().toString(36).slice(2, 6), vid = 'v-' + now.toString(36) + Math.random().toString(36).slice(2, 6);
+  const data = asJSON(), client = (as.customer || '').trim();
+  const head = { name, client, profile: as.profile, data, updatedAt: now, by: ME || '', createdAt: head0 ? head0.createdAt || now : now, createdBy: head0 ? head0.createdBy || '' : ME || '',
+    versions: (head0 ? head0.versions || 1 : 0) + 1, lastNote: note || '', lastVersion: vid };
+  const ver = { at: now, by: ME || '', note: note || '', name, client, profile: as.profile, data, auto: !!auto };
+  if (DB) { try { await DB.doc('assessments/' + id + '/versions/' + vid).set(ver); await DB.doc('assessments/' + id).set(head); } catch (err) { console.error(err); toast(auto ? 'The automatic client copy could not be saved' : 'Save failed; nothing was changed'); return false; } }
+  else (SESSIONV[id] = SESSIONV[id] || []).push(Object.assign({ id: vid }, ver));
+  SAVED = SAVED.filter(x => x.id !== id).concat([Object.assign({ id }, head)]);
+  S.curId = id; S.curVer = vid; persist(); updateTeam();
+  toast(auto ? `${note}: kept as version ${head.versions} of ${name}` : DB ? `Saved version ${head.versions} of ${name}` : 'Saved for this session only (team storage is not available here)');
+  return true;
+}
+async function autoKeep(what) {
+  const client = (asState().customer || '').trim(); if (!client || /^(sample|illustrative)\b/i.test(client)) return;
+  const head = SAVED.find(x => x.id === S.curId); if (head && head.data === asJSON()) return;
+  await saveVersion({ name: head ? head.name : client, note: what, auto: true });
+}
+async function versionsOf(id) {
+  let list = (SESSIONV[id] || []).slice();
+  if (DB) { try { const snap = await DB.collection('assessments/' + id + '/versions').get(); list = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (err) { console.error(err); } }
+  return list.sort((a, b) => b.at - a.at);
+}
+function openData(json, id, vid) {
+  let as; try { as = JSON.parse(json); } catch (_) { as = null; }
+  if (!as || !as.v || !AS_PROFILES[as.profile]) { toast('That version could not be opened'); return; }
+  S.as = as; S.curId = id; S.curVer = vid || ''; asState(); dlgClose(); renderMain(); window.scrollTo(0, 0);
+}
+async function openSaved() {
+  if (DB && !SAVED_OK) { dlg('<h3>Saved clients</h3><p class="note">Loading the team’s saved clients…</p>'); const t0 = Date.now(); while (!SAVED_OK && Date.now() - t0 < 10000) await new Promise(r => setTimeout(r, 200)); }
+  const list = SAVED.slice().sort((a, b) => b.updatedAt - a.updatedAt), who = await namesOf(list.map(x => x.by));
+  const groups = {}; list.forEach(x => { const k = x.client || x.name; (groups[k] = groups[k] || []).push(x); });
+  const rows = Object.entries(groups).map(([c, xs]) => `<tr class="grp"><td colspan="2">${esc(c)}</td></tr>` + xs.map(x => `<tr><td><b>${esc(x.name)}</b><small>${esc((AS_PROFILES[x.profile] || {}).label || '')} · ${esc(String(x.versions || 1))} version${(x.versions || 1) > 1 ? 's' : ''} · last saved ${esc(when(x.updatedAt))} by ${esc(who(x.by))}</small></td>
+    <td class="r"><button type="button" class="btn" data-act="sv-hist" data-v="${esc(x.id)}">History</button><button type="button" class="btn pri" data-act="sv-load" data-v="${esc(x.id)}">Open</button></td></tr>`).join('')).join('');
+  dlg(`<h3>Saved clients</h3><p class="note">Every save by anyone on the team is kept as a dated version. Open the latest, or open History for earlier versions.</p>
+    ${list.length ? `<div class="dscroll"><table class="dt"><tbody>${rows}</tbody></table></div>` : `<p class="empty">${DB && !SAVED_OK ? 'The team’s saved clients could not be loaded. Try again in a moment.' : 'Nothing saved yet. Use Save version to keep one for the team.'}</p>`}
+    <div class="dacts"><button type="button" class="btn" data-act="dlg-x">Close</button></div>`);
+}
+async function openHistory(id) {
+  const x = SAVED.find(y => y.id === id); if (!x) return;
+  const vs = await versionsOf(id), who = await namesOf(vs.map(v => v.by));
+  dlg(`<h3>History · ${esc(x.name)}</h3><p class="note">Newest first. Opening a version makes it your working copy; saving again adds a new version and keeps this one.</p>
+    <div class="dscroll"><table class="dt"><tbody>${vs.map((v, k) => `<tr><td><b>${esc(when(v.at))}</b>${k === 0 ? ' <span class="tag">Latest</span>' : ''}<small>${esc(who(v.by))}${v.note ? ' · ' + esc(v.note) : ''}${v.auto ? ' · kept automatically' : ''}</small></td>
+      <td class="r"><button type="button" class="btn" data-act="sv-load-ver" data-v="${esc(id)}" data-w="${esc(v.id)}">Open</button></td></tr>`).join('') || '<tr><td>No versions found.</td></tr>'}</tbody></table></div>
+    <div class="dacts"><button type="button" class="btn" data-act="sv-open">Back</button><button type="button" class="btn" data-act="dlg-x">Close</button></div>`);
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'dlg-x') { dlgClose(); return; }
+  if (a === 'sv-open') { openSaved(); return; }
+  if (a === 'sv-hist') { openHistory(b.dataset.v); return; }
+  if (a === 'sv-load') { const x = SAVED.find(y => y.id === b.dataset.v); if (x) { openData(x.data, x.id, x.lastVersion); toast('Opened ' + x.name); } return; }
+  if (a === 'sv-load-ver') { const vs = await versionsOf(b.dataset.v), v = vs.find(y => y.id === b.dataset.w); if (v) { openData(v.data, b.dataset.v, v.id); toast('Opened the version from ' + when(v.at)); } else toast('That version could not be found'); return; }
+  if (a === 'sv-save') {
+    const cur = SAVED.find(x => x.id === S.curId), nm = cur ? cur.name : (asState().customer || '');
+    dlg(`<h3>Save version</h3><p class="note">${cur ? `Adds a new version to <b>${esc(cur.name)}</b>. Earlier versions are kept.` : 'Saves this assessment for the team as a new client.'}</p>
+      <label class="dl" for="sv-name">Name</label><input id="sv-name" type="text" maxlength="120" value="${esc(nm)}" placeholder="Client name">
+      <label class="dl" for="sv-note">What changed (optional)</label><input id="sv-note" type="text" maxlength="200" placeholder="e.g. client’s own IT budget and agent count">
+      ${cur ? '<label class="chk"><input id="sv-new" type="checkbox"> Save as a separate client instead</label>' : ''}
+      <div class="dacts"><button type="button" class="btn" data-act="dlg-x">Cancel</button><button type="button" class="btn pri" data-act="sv-save-ok">Save</button></div>`);
+    setTimeout(() => { const n = $('sv-name'); if (n) n.focus(); }, 30); return;
+  }
+  if (a === 'sv-save-ok') {
+    const name = ($('sv-name').value || '').trim().slice(0, 120); if (!name) { toast('Add a name first'); $('sv-name').focus(); return; }
+    const note = ($('sv-note').value || '').trim().slice(0, 200), sep = !!($('sv-new') && $('sv-new').checked);
+    b.disabled = true; const ok = await saveVersion({ name, note, separate: sep }); b.disabled = false; if (ok) dlgClose(); return;
+  }
+});
+async function connectTeam() {
+  try { USER = await window.claude?.use?.('user'); if (USER) ME = await USER.id().catch(() => null); } catch (_) { USER = null; }
+  try { DB = await window.claude?.use?.('db'); } catch (_) { DB = null; }
+  if (!DB) return;
+  try { DB.collection('assessments').onSnapshot(snap => { SAVED = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); SAVED_OK = true; updateTeam(); }, err => { console.error(err); }); } catch (err) { console.error(err); }
+}
 
 /* ---------- Downloads ---------- */
 let DL = null;
@@ -662,9 +760,10 @@ async function asUpload(file) {
 function start(saved) {
   let st = saved && saved.as ? saved : null;
   if (!st) { try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { st = null; } }
-  if (st && st.v === 1 && st.as && AS_PROFILES[st.as.profile]) S = st;
+  if (st && st.v === 1 && st.as && AS_PROFILES[st.as.profile]) S = Object.assign({ v: 1, as: null, curId: '', curVer: '' }, st);
   try { renderMain(); } catch (err) { console.error(err); S = { v: 1, as: null }; try { localStorage.removeItem(KEY); } catch (_) { } renderMain(); }
   (async () => { try { DL = await window.claude?.use?.('downloads'); } catch (_) { DL = null; } })();
+  connectTeam();
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }

@@ -10,6 +10,7 @@ A presale tool for sales leaders. Pick a client type, enter what the client know
 - **Inputs on the left:** five cost categories (post-quantum migration, AI agent security, keys and certificates, extra computing, security staff and integration), each with sliders and boxes, a source for every default, and one line on how Vorixs helps. Breach risk (and partner revenue for partners) is shown for context and never counted in savings.
 - **Results on the right:** cost without Vorixs, savings with Vorixs, cost over time, where the savings come from, the cost of delaying the migration, and what is not counted.
 - **Downloads:** a one-page PDF and a live Excel model (Cover, Summary, Inputs, Model). An edited Excel model can be uploaded back into the page.
+- **Deal desk only: saved client versions.** Save version and Saved clients keep the team's assessments by client, each save a dated version with who saved it; History reopens any version. Downloads for a named client keep a version automatically.
 
 ## Layout
 
@@ -30,6 +31,7 @@ docs/                  Decisions log and archive notes
 npm run build        # both builds, with the leak and no-pricing checks
 npm test             # build + 400-case math check + layout sweep (11 widths x 5 client types x 2 builds)
 npm run test:excel   # Excel round trip; set XLSX_SKILL to the folder with scripts/office/soffice.py
+python3 test/team_versions.py   # saved client versions on the deal desk, against a stand-in team database
 ```
 
 ## Earlier versions

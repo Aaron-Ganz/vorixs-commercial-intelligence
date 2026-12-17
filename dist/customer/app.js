@@ -347,7 +347,7 @@ function asTop() {
     <div class="tool${pe ? ' pe' : ''}"><div><label for="as-cust">Client</label><input class="asf" id="as-cust" data-k="customer" type="text" placeholder="Client name" value="${esc(as.customer)}" maxlength="120"></div>
     <div><label for="as-prof">Client type</label><select class="asf" id="as-prof" data-k="profile">${Object.entries(AS_PROFILES).map(([k, p]) => `<option value="${k}"${as.profile === k ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
     <div><label for="as-yrs">Years</label><select class="asf" id="as-yrs" data-k="years">${[1, 3, 5].map(n => `<option value="${n}"${as.years === n ? ' selected' : ''}>${yrsTxt(n)}</option>`).join('')}</select></div>
-    <div><label for="as-scn">Scenario</label><select class="asf" id="as-scn" data-k="scenario">${['conservative', 'base', 'upside', 'custom'].map(s => `<option value="${s}"${as.scenario === s ? ' selected' : ''}${s === 'custom' && as.scenario !== 'custom' ? ' disabled' : ''}>${SCEN[s]}</option>`).join('')}</select></div>${pe}</div></div></section>
+    <div><label for="as-scn">Scenario</label><select class="asf" id="as-scn" data-k="scenario">${['conservative', 'base', 'upside', 'custom'].map(s => `<option value="${s}"${as.scenario === s ? ' selected' : ''}${s === 'custom' && as.scenario !== 'custom' ? ' disabled' : ''}>${SCEN[s]}</option>`).join('')}</select></div>${pe}</div>${''}</div></section>
   <div class="mini" id="asMini" aria-live="polite"></div>`;
 }
 function renderMain() {
@@ -408,8 +408,8 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act, as = asState();
   if (a === 'as-preset') { asSet(b.dataset.k, b.dataset.v, 'p'); return; }
   if (a === 'as-reset') { S.as = Object.assign(asDefaults(as.profile, 'base'), { customer: as.customer, years: as.years }); toast('Defaults restored'); renderMain(); return; }
-  if (a === 'as-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', asOnePager()); return; }
-  if (a === 'as-xlsx') { let file; try { file = asXlsx(); } catch (err) { console.error(err); toast('The Excel model could not be built.'); return; } await download('Vorixs-economic-model-' + analysisId() + '.xlsx', file); return; }
+  if (a === 'as-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', asOnePager());  return; }
+  if (a === 'as-xlsx') { let file; try { file = asXlsx(); } catch (err) { console.error(err); toast('The Excel model could not be built.'); return; } await download('Vorixs-economic-model-' + analysisId() + '.xlsx', file);  return; }
   if (a === 'as-upload') {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; inp.style.display = 'none';
     inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) asUpload(f); });
@@ -636,9 +636,10 @@ async function asUpload(file) {
 function start(saved) {
   let st = saved && saved.as ? saved : null;
   if (!st) { try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { st = null; } }
-  if (st && st.v === 1 && st.as && AS_PROFILES[st.as.profile]) S = st;
+  if (st && st.v === 1 && st.as && AS_PROFILES[st.as.profile]) S = Object.assign({ v: 1, as: null, curId: '', curVer: '' }, st);
   try { renderMain(); } catch (err) { console.error(err); S = { v: 1, as: null }; try { localStorage.removeItem(KEY); } catch (_) { } renderMain(); }
   (async () => { try { DL = await window.claude?.use?.('downloads'); } catch (_) { DL = null; } })();
+
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }
