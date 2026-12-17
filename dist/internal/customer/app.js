@@ -21,7 +21,7 @@ function withScope(s) { const a = L.archetypes[s.archetype] || {}; s.scopeDetail
 function pfEntry(c, pfId) { const pr = D.proposals && D.proposals.portfolios && (D.proposals.portfolios[pfId || (S && S.pf && S.pf.id)] || {})[c.id]; if (pr && pr.archetype === c.archetype) { c.investment = pr.investment; c.entryFee = pr.entryFee; c.por = ''; } else { c.investment = 0; c.entryFee = null; c.por = (L.archetypes[c.archetype] || {}).custom ? 'custom' : 'request'; } return c; }
 function newPf(id) { const p = D.portfolios.find(x => x.id === id) || D.portfolios[0]; return { id: p.id, label: INTERNAL ? p.label : p.neutral, sponsor: INTERNAL ? p.sponsor : '', evBasis: 'runrate', scaleToRevenue: false, scaleElasticity: 0.7, multiple: 12, budgetDefault: 'planned', note: p.note, caseId: 'base', cohorts: clone(p.cohorts).map(c => pfEntry(c, p.id)), commercialization: clone(p.commercialization), realizationY1: 0.5, escalator: 0.05, risk: { enabled: false, disclosed: false }, models: { sponsor: false, preferred: true, pooled: false, commercial: p.commercialization.companies > 0 }, hybrid: true, stepUpYear: 2 }; }
 
-let S = { v: 3, mode: 'enterprise', aud: 'enterprise', view: 'overview', display: 'all', ent: newEnt('demo-ent'), pf: newPf('pf-a'), inf: newInf('demo-campus'), ch: newCh('demo-msp'), pres: 0 };
+let S = { v: 3, ui: 'simple', simpleN: 3, mode: 'enterprise', aud: 'enterprise', view: 'simple', display: 'all', ent: newEnt('demo-ent'), pf: newPf('pf-a'), inf: newInf('demo-campus'), ch: newCh('demo-msp'), pres: 0 };
 
 let R = null;
 let DB = null, USER = null, DL = null, ME = null;
@@ -32,7 +32,7 @@ function applyCase(s, c) {
   const own = s.userSet || {}, dc = (s.discovery && s.discovery.confirmed) || {};
   const put = (path, v) => { if (own[path]) return; const k = path.split('.'), last = k.pop(); const o = k.reduce((x, y) => x && x[y], s); if (o) o[last] = v; };
   put('migration.totalAvoid', a.migAvoid); s.migration.items.forEach((it, i) => put('migration.items.' + i + '.avoid', a.migAvoid));
-  put('compute.altOverhead', a.altOverhead); put('compute.avoidable', a.computeAvoid);
+  put('compute.altOverhead', Math.round(a.altOverhead * simpleFactor(s) * 1e6) / 1e6); put('compute.avoidable', a.computeAvoid);
   put('secops.fteCost', a.secFte); put('secops.fteAvoided', Math.min(a.fteAvoided, C.num(s.secops.fteAltRequired)));
   s.secops.tooling.forEach((t, i) => { if (t.status === 'avoid' || t.status === 'retire') put('secops.tooling.' + i + '.avoid', a.toolingAvoid); });
   if (!dc.growth) put('agents.growth', a.agentGrowth); put('agents.avoidable', a.toolingAvoid);
@@ -91,6 +91,7 @@ const recon = (rows, title = 'Reconciliation') => rows && rows.length ? `<detail
 const caseOf = () => S.mode === 'enterprise' ? S.ent.caseId : S.mode === 'pe' ? S.pf.caseId : S.mode === 'infra' ? S.inf.s.caseId : S.ch.c.caseId;
 
 function views() {
+  if (S.ui === 'simple') return [['simple', 'Cost of waiting']];
   const v = S.mode === 'enterprise'
     ? (audOf() === 'smb' ? [['overview', 'Overview'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']] : null) || [['overview', 'Overview'], ['discovery', 'Discovery'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['dist', 'Distribution'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
     : S.mode === 'infra' ? [['overview', 'Overview'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
@@ -104,7 +105,7 @@ function renderCtx() {
   const sub = S.mode === 'enterprise' ? [S.ent.customer.industry, A.name].filter(Boolean).join(' · ') : S.mode === 'pe' ? 'Private equity portfolio · ' + int(R.totals.companies) + ' participating companies' : S.mode === 'infra' ? [S.inf.customer.industry, A.name].filter(Boolean).join(' · ') : [PTYPE.find(x => x[0] === S.ch.c.partnerType)?.[1], A.name].filter(Boolean).join(' · ');
   $('ctx').innerHTML = `<div class="who"><b>${esc(who)}</b><span>${esc(sub)}</span></div>
   <div class="acts"><button class="btn" data-act="reset">Reset</button><button class="btn pri" data-act="present">Present</button>${INTERNAL ? '<button class="btn" data-act="preview" title="See exactly what the customer sees">Customer view</button><span class="badge int">Internal</span>' : '<button class="badge cus" data-act="about" title="What this analysis is and how to use it">Customer view · About</button>'}</div>
-  <div class="segs"><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
+  <div class="segs"><div class="seg ui" role="group" aria-label="View"><button data-act="ui" data-v="simple" aria-pressed="${S.ui === 'simple'}">Simple</button><button data-act="ui" data-v="full" aria-pressed="${S.ui !== 'simple'}">Full analysis</button></div><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="Scenario case">${CASES.map(([k, l]) => `<button data-act="case" data-v="${k}" aria-pressed="${caseOf() === k}">${l}</button>`).join('')}</div></div>`;
   $('nav').innerHTML = views().map(([k, l]) => `<button data-act="view" data-v="${k}"${S.view === k ? ' aria-current="page"' : ''}>${esc(l)}</button>`).join('');
 }
@@ -594,7 +595,7 @@ function setAudience(a) {
   if (A.mode === 'enterprise' && A.demo && S.ent.demo && !S.ent.edited && S.ent.demo !== A.demo && (a === 'smb' || fromAud === 'smb' || S.ent.demo === 'demo-smb')) {
     S.ent = newEnt(A.demo); applyCase(S.ent, S.ent.caseId);
   }
-  S.view = 'overview';
+  S.view = S.ui === 'simple' ? 'simple' : 'overview';
 }
 
 const evObj = () => S.mode === 'pe' ? S.pf : S.ent;
@@ -1016,12 +1017,19 @@ function slMethod() {
   const assum = S.mode === 'infra' || S.mode === 'channel' ? modeSummaryParts().assumptions : S.mode === 'pe' ? [['Scenario case', caseOf()], ['Participating companies', int(R.totals.companies)], ['Valuation multiple', C.num(S.pf.multiple, 12) + 'x'], ['Year-1 realization', pct(S.pf.realizationY1)]] : [['Scenario case', caseOf()], ['AI agents in scope', int(S.ent.agents.current)], ['Agent growth', pct(S.ent.agents.growth) + ' a year'], ['Security FTEs avoided', String(S.ent.secops.fteAvoided)], ['Year-1 realization', pct(S.ent.realizationY1)], ['Discount rate', pct(S.ent.finance.discountRate)]];
   return { kick: 'Methodology, assumptions and sources', head: 'Every figure traces to an assumption you can change.', body: two(`<p class="lab">Material assumptions</p>${kv2(assum)}${confMix()}`, `<p class="lab">Method and exclusions</p>${bullets(methodNotes())}<p class="lab" style="margin-top:12px">Sources</p>${bullets(src)}`) };
 }
+
+function slWaiting() {
+  const sm = simpleModel(), por = porOf(), h = simpleHeadline(sm), flow = sm.infra || sm.channel;
+  const head = flow ? `${money(sm.altN)} of value over ${sm.N} years, against ${money(sm.feeN)} of Vorixs fees.` : por ? `Doing nothing costs ${money(sm.altN)} over ${sm.N} years.` : `Doing nothing costs ${money(sm.altN)} over ${sm.N} years; with Vorixs, ${money(sm.vxN)}.`;
+  const right = flow ? figs([['Value over ' + sm.N + ' years', sm.altN], ['Vorixs fees', sm.feeN, '', 'ink']]) : figs([['Alternative stack', sm.altN, sm.N + ' years', 'ink'], ['With Vorixs', por ? POR_TXT[por] : sm.vxN, por ? 'Before the Vorixs investment' : sm.N + ' years', 'ink'], ['You save', por ? '—' : sm.saveN], sm.pe ? ['One breach (IBM 2025, US)', sm.pe.breach.value, 'Context only; not in totals', 'ink'] : ['Return on Vorixs', por || sm.roi === null ? '—' : (sm.roi * 100).toFixed(0) + '%', 'Savings ÷ investment', 'ink']]);
+  return { kick: h.kick, head, body: two(right, simpleTable(sm, true), 'wide') };
+}
 function slNext() {
   return { kick: 'Data handling and next steps', head: 'Next: agree scope and success criteria, then run the evaluation.', body: two(`<p class="lab">Next steps</p><div class="steps steps1">${['Confirm scope, success criteria and the budgeted lines', 'Run the 30-day technical evaluation', 'Executive readout with measured results', 'Agreement on the commercial terms'].map((x, i) => `<div><b>${i + 1}</b><span>${esc(x)}</span></div>`).join('')}</div>`,
     `<p class="lab">How this analysis handles your data</p>${bullets(['Figures are calculated in your browser from the inputs shown; the calculator does not send your inputs to Vorixs.', 'Inputs are illustrative until confirmed in discovery or measured in the evaluation.', 'Pricing is indicative and subject to a definitive agreement.', `This analysis is identified as ${analysisId()} for version control.`].concat(propMeta().valid ? ['This proposal is valid until ' + propMeta().valid + '.'] : [], propMeta().contact ? ['Your Vorixs contact: ' + propMeta().contact + '.'] : []))}`) };
 }
 function deck() {
-  const a = audOf(), seq = {
+  const a = audOf(); let seq = {
     smb: [slCover, slExec, slValue, slInvest, slEval, slMethod, slNext],
     enterprise: [slCover, slExec, slValue, slPaths, slAI, slInvest, slEval, slMethod, slNext],
     pe_company: [slCover, slExec, slBudget, slValue, slPaths, slInvest, slEval, slMethod, slNext],
@@ -1029,6 +1037,8 @@ function deck() {
     infrastructure: [slCover, slExec, slValue, slTenant, slFiveYear, slInvest, slEval, slMethod, slNext],
     channel: [slCover, slExec, slFiveYear, slUnit, slInvest, slEval, slMethod, slNext]
   }[a];
+  if (S.ui === 'simple') seq = [slCover, slWaiting, slInvest, slEval, slNext];
+  else seq = seq.slice(0, 2).concat([slWaiting], seq.slice(2));
   return seq.map(f => f()).filter(Boolean);
 }
 function pageHtml(sl, i, n) {
@@ -1105,9 +1115,142 @@ function aboutDlg() {
   <p class="note">Analysis ${esc(analysisId())} · Assumptions library ${esc(L.version)}</p><div class="acts"><button class="btn pri" data-act="dlg-x">Close</button></div>`);
 }
 
+function simpleDefs() {
+  return {
+
+    TB0: { 'growth-saas': 5, 'midmarket-saas': 20, 'ent-software': 50, 'ai-native': 100, 'health-tech': 50, 'health-svcs': 80, 'fin-services': 80, 'large-ent': 200, 'crit-infra': 500, msp: 20 },
+
+    LAT: { batch: ['Batch or overnight', 0.75], interactive: ['Interactive', 1], realtime: ['Real-time', 1.5] },
+    LVL: { standard: ['Standard', 1], high: ['High', 1.3], regulated: ['Regulated or long-lived data', 1.7] },
+    COL: { agents: '#2338B5', migration: '#8FA8EA', compute: '#586378', staff: '#171C59', tools: '#CBD5E1', vorixs: '#853447' }
+  };
+}
+function simpleFactor(s) { const d = simpleDefs(), sp = (s && s.simple) || {}; return (d.LAT[sp.latency] || d.LAT.interactive)[1] * (d.LVL[sp.level] || d.LVL.standard)[1]; }
+function simpleInit(s) {
+  if (!s.simple || typeof s.simple !== 'object') s.simple = {};
+  const sp = s.simple, d = simpleDefs();
+  if (!(C.num(sp.tb) > 0)) sp.tb = d.TB0[s.archetype] || 50;
+  if (!d.LAT[sp.latency]) sp.latency = 'interactive';
+  if (!d.LVL[sp.level]) sp.level = 'standard';
+  if (sp.delay === undefined || sp.delay === null || sp.delay === '') sp.delay = 0.10;
+  if (s.migration && s.migration.method === 'total') sp.costTB = C.r2(C.num(s.migration.total) / Math.max(1e-9, C.num(sp.tb)));
+  return sp;
+}
+const simpleN = () => (C.num(S.simpleN, 3) >= 5 ? 5 : 3);
+const IBM_US = () => (L.breachRefs.find(b => b.id === 'ibm-us') || { value: 10220000, label: 'IBM Cost of a Data Breach 2025: US average' });
+
+function simpleModel() {
+  const N = simpleN(), d = simpleDefs(), out = { N, rows: [], vx: [], note: '' };
+  if (S.mode === 'enterprise') {
+    const s = S.ent, r = R, sp = simpleInit(s), sec = r.sec, cmp = r.cmp, mig = r.mig, curve = r.curve;
+    const ty = Math.ceil(Math.min(r.years.length * 12, Math.max(1, Math.round(C.num(s.migration.timingMonth, 12) || 12))) / 12), g = Math.max(-1, C.num(s.compute.growth));
+    const yrs = r.years.slice(0, N), hasAgents = !!(sec && curve && sec.tooling.some(t => t.derived));
+    if (hasAgents) out.rows.push({ id: 'agents', label: 'Securing AI agents', units: `${int(curve[0].agents)} agents today, ${int(curve[N - 1].agents)} by year ${N}`, unit: `${money(curve[0].alt / Math.max(1, curve[0].pop), { full: true })} per agent a year`, y: yrs.map((_, i) => curve[i].alt) });
+    if (mig) out.rows.push({ id: 'migration', label: 'Post-quantum migration', once: true, units: s.migration.method === 'total' ? `${int(sp.tb)} TB of data` : 'Itemized in Full analysis', unit: s.migration.method === 'total' ? `${money(mig.baseline / Math.max(1, C.num(sp.tb)), { full: true })} per TB, once` : 'one-time', y: yrs.map(y => y.year === ty ? mig.baseline : 0), delay: C.num(sp.delay), base: mig.baseline });
+    if (cmp) out.rows.push({ id: 'compute', label: 'Extra compute for post-quantum encryption', units: `${money(s.compute.eligible)} compute × ${pct(s.compute.affected)} affected`, unit: `+${pct(s.compute.altOverhead)} processing (${d.LAT[sp.latency][0].toLowerCase()}, ${d.LVL[sp.level][0].toLowerCase()})`, y: yrs.map(y => cmp.altIncremental * Math.pow(1 + g, y.year - 1)) });
+    if (sec && sec.fteAltCost > 0) out.rows.push({ id: 'staff', label: 'Security staff to run it', units: `${C.num(s.secops.fteAltRequired)} ${C.num(s.secops.fteAltRequired) === 1 ? 'person' : 'people'}`, unit: `${money(s.secops.fteCost, { full: true })} each a year`, y: yrs.map(() => sec.fteAltCost) });
+    const tools = sec ? sec.tooling.filter(t => !t.derived).reduce((a, t) => a + t.pathB, 0) + (sec.adminCash > 0 ? sec.adminCost : 0) : 0;
+    if (tools > 0) out.rows.push({ id: 'tools', label: 'Other security tools', units: `${sec.tooling.filter(t => !t.derived && t.pathB > 0).length} tools`, unit: 'needed in both architectures', y: yrs.map(() => tools) });
+    out.vx = yrs.map(y => y.vxCost); out.fee = yrs.map(y => y.investment); out.alt = yrs.map(y => y.altCost);
+    out.revenue = C.num(s.customer.revenue);
+  } else if (S.mode === 'pe') {
+    const cs = R.cohorts.filter(c => c.n > 0);
+    cs.forEach((c, k) => out.rows.push({ id: 'c' + k, label: c.label, units: `${int(c.n)} compan${c.n === 1 ? 'y' : 'ies'}`, unit: `${money(c.altRecPerCo)} a year + ${money(c.migPerCo)} migration each`, y: c.altY.slice(0, N), color: ['#2338B5', '#8FA8EA', '#171C59', '#586378', '#CBD5E1', '#5B74D6', '#94A3B8'][k % 7] }));
+    out.vx = [0, 1, 2, 3, 4].slice(0, N).map(i => cs.reduce((a, c) => a + c.vxY[i], 0));
+    out.alt = [0, 1, 2, 3, 4].slice(0, N).map(i => cs.reduce((a, c) => a + c.altY[i], 0));
+    out.fee = [0, 1, 2, 3, 4].slice(0, N).map(i => i === 0 ? R.totals.feeY1 : R.totals.fee);
+    const nCos = cs.reduce((a, c) => a + c.n, 0);
+    out.pe = { companies: nCos, migAvg: nCos ? cs.reduce((a, c) => a + c.migPerCo * c.n, 0) / nCos : 0, feeAll: R.totals.fee, breach: IBM_US() };
+  } else if (S.mode === 'infra') {
+    const s = S.inf.s, rows = R.rows.slice(0, N), m = R.metrics;
+    const add = (id, label, units, unit, key) => { const y = rows.map(r => C.num(r[key])); if (y.some(v => v > 0)) out.rows.push({ id, label, units, unit, y }); };
+    add('compute', 'Compute and power savings', `${C.num(s.itLoadMW)} MW of IT load`, `${pct(s.compute.altOverhead)} extra processing avoided`, 'compute');
+    add('agents', 'Recovered capacity sold', `${(m.recoveredMW || 0).toFixed(2)} MW recovered`, `${money(s.revenuePerMW)} per MW a year`, 'capacity');
+    add('tools', 'Security infrastructure', 'HSMs, PKI, key management', `${pct(s.secInfraAvoid)} avoidable`, 'secinfra');
+    add('staff', 'Security staff', `${C.num(s.fteAvoided)} people avoided`, `${money(s.fteCost)} each`, 'fte');
+    add('migration', 'Tenant security revenue', s.tenants.enabled === false ? 'Not offered' : `${int(s.tenants.count)} tenants × ${pct(s.tenants.adoption)} adoption`, `${money(s.tenants.wholesale)} wholesale each`, 'tenant');
+    out.vx = rows.map(r => C.num(r.fee ?? r.investment)); out.alt = rows.map((_, i) => out.rows.reduce((a, x) => a + x.y[i], 0)); out.fee = out.vx;
+    out.infra = true;
+  } else {
+    const rows = R.rows.slice(0, N), c = S.ch.c;
+    out.rows.push({ id: 'agents', label: 'Partner contribution', units: `${int(c.addressable)} addressable customers × ${pct(c.adoption)} adoption`, unit: 'after Vorixs fees and delivery', y: rows.map(r => C.num(r.contribution)) });
+    out.vx = rows.map(r => C.num(r.vorixs)); out.alt = out.rows[0].y; out.fee = out.vx; out.channel = true;
+  }
+  const sum = a => a.reduce((x, y) => x + (y || 0), 0);
+  out.rows.forEach(x => { x.total = sum(x.y); x.year1 = x.once ? x.total : x.y[0]; x.color = x.color || d.COL[x.id] || '#94A3B8'; });
+  out.altN = sum(out.alt); out.vxN = sum(out.vx); out.feeN = sum(out.fee || []); out.saveN = out.altN - out.vxN;
+  out.roi = out.feeN > 0 ? out.saveN / out.feeN : null;
+  return out;
+}
+
+function simpleHeadline(sm) {
+  const N = sm.N, a = AUD[audOf()];
+  if (sm.pe) return { kick: 'The cost of waiting · ' + a.name, big: money(sm.altN), sub: `What ${int(sm.pe.companies)} portfolio companies spend over ${N} years on the alternative security stack. One breach costs ${money(sm.pe.breach.value)} (IBM 2025 US average); one post-quantum migration averages ${money(sm.pe.migAvg)} per company. Protecting all of them with Vorixs: ${porOf() ? POR_TXT[porOf()].toLowerCase() : money(sm.pe.feeAll) + ' a year'}.` };
+  if (sm.infra) return { kick: 'What waiting leaves on the table · ' + a.name, big: money(sm.altN), sub: `Operating savings, recovered capacity and tenant revenue over ${N} years, against ${money(sm.feeN)} of Vorixs fees.` };
+  if (sm.channel) return { kick: 'What waiting leaves on the table · ' + a.name, big: money(sm.altN), sub: `Partner contribution over ${N} years from embedding Vorixs, after ${money(sm.feeN)} of Vorixs fees.` };
+  return { kick: 'The cost of waiting · ' + a.name, big: money(sm.altN), sub: `What the alternative security stack costs over ${N} years as agents scale and post-quantum migration comes due. With Vorixs: ${porOf() ? 'before the Vorixs investment, which is ' + POR_TXT[porOf()].toLowerCase() : money(sm.vxN)}.` };
+}
+
+function simpleInputs() {
+  const d = simpleDefs(), yrs = fld('Years shown', 'simpleN', { t: 'sel', num: 1, re: 1, opts: [[3, '3 years'], [5, '5 years']] });
+  if (S.mode === 'enterprise') {
+    const s = S.ent, sp = simpleInit(s), itemized = s.migration.method !== 'total', archOpts = Object.entries(L.archetypes).filter(([k, x]) => !x.custom || INTERNAL).map(([k, x]) => [k, x.label]);
+    const ws = (label, path, hint) => fld(label, path, { t: 'chk', re: 1, hint });
+    return pan('Your business', fld('Company name', 'ent.customer.name', { t: 'text', ph: 'Company name' }) + fld('Company type', 'ent.archetype', { t: 'sel', re: 1, opts: archOpts, hint: 'Loads typical figures; edit any of them' }) + yrs, { lab: 'Inputs' }) +
+      pan('Workstreams', ws('Securing AI agents', 'ent.agents.enabled') + ws('Post-quantum migration', 'ent.modules.migration') + ws('Extra compute for post-quantum encryption', 'ent.modules.compute') + ws('Security staff and tools', 'ent.modules.secops', s.modules.secops ? '' : 'Agent security is part of this workstream'), { sub: 'Switch off anything that does not apply.' }) +
+      pan('Units and unit costs', fld('AI agents or agentic workflows today', 'ent.agents.current', { t: 'int' }) + fld('Agent growth a year', 'ent.agents.growth', { t: 'pct', max: 10 }) + fld('Alternative cost to secure one agent a year', 'ent.agents.price', { hint: 'Default: published per-agent list price' }) +
+        fld('Data protected (TB)', 'ent.simple.tb', { t: 'num', ro: itemized, hint: itemized ? 'Itemized in Full analysis' : 'Splits the migration budget per TB' }) + fld('Migration cost per TB', 'ent.simple.costTB', { ro: itemized, ph: money(R.mig ? R.mig.baseline / Math.max(1, C.num(sp.tb)) : 0, { full: true }) }) +
+        fld('Migration cost rises each year you wait', 'ent.simple.delay', { t: 'pct', hint: 'Illustrative; more data and systems to convert' }) +
+        fld('Latency need', 'ent.simple.latency', { t: 'sel', re: 1, opts: Object.entries(d.LAT).map(([k, v]) => [k, v[0]]) }) + fld('Security level', 'ent.simple.level', { t: 'sel', re: 1, opts: Object.entries(d.LVL).map(([k, v]) => [k, v[0]]), hint: 'Illustrative factors on the extra processing' }) +
+        fld('Compute spend on workloads that encrypt data', 'ent.compute.eligible') + fld('Security staff the alternative needs', 'ent.secops.fteAltRequired', { t: 'num' }), { sub: 'Every figure starts from a template and can be replaced with the customer\u2019s own.' });
+  }
+  if (S.mode === 'pe') {
+    return pan('Your portfolio', fld('Portfolio', 'pf.id', { t: 'sel', re: 1, opts: D.portfolios.map(x => [x.id, INTERNAL ? x.label : x.neutral]) }) + yrs +
+      S.pf.cohorts.map((c, i) => fld((c.label || L.archetypes[c.archetype].label) + ': companies', 'pf.cohorts.' + i + '.count', { t: 'int' })).join(''), { lab: 'Inputs', sub: 'Companies by type. Per-company figures, cohorts and go-live years are in Full analysis.' });
+  }
+  if (S.mode === 'infra') {
+    const s = S.inf.s, i = 'inf.s.';
+    return pan('Your operation', fld('Operator name', 'inf.customer.name', { t: 'text' }) + fld('Operator type', i + 'kind', { t: 'sel', re: 1, opts: KIND }) + yrs + fld('Operational IT load (MW)', i + 'itLoadMW', { t: 'num' }) + fld('Licensed capacity (MW)', i + 'licensedMW', { t: 'num', ph: String(s.itLoadMW || 0) }) + fld('Share of compute the operator controls', i + 'operatorShare', { t: 'pct' }) + fld('Annual billable revenue per MW', i + 'revenuePerMW') + fld('Tenants', i + 'tenants.count', { t: 'int' }), { lab: 'Inputs' });
+  }
+  const c = S.ch.c, p = 'ch.c.';
+  return pan('Your partner business', fld('Partner name', 'ch.customer.name', { t: 'text' }) + yrs + fld('Addressable customers', p + 'addressable', { t: 'int' }) + fld('Adoption', p + 'adoption', { t: 'pct' }) + fld('Customer retention', p + 'retention', { t: 'pct' }), { lab: 'Inputs', sub: 'License model and per-customer prices are in Full analysis.' });
+}
+
+function simpleTable(sm, compact) {
+  const tot = sm.rows.reduce((a, x) => a + Math.max(0, x.total), 0);
+  return V.stack(sm.rows.map(x => ({ label: x.label, value: x.total, color: x.color })), tot) +
+    `<div class="ue">${sm.rows.map(x => `<div class="ue-r"><i style="background:${x.color}"></i><div class="ue-l"><b>${esc(x.label)}</b><span>${esc(x.units)} × ${esc(x.unit)}</span>${x.delay && !compact ? `<span class="ue-d">${esc(`Waiting 1 year adds ${money(x.base * x.delay)}; 2 years adds ${money(x.base * (Math.pow(1 + x.delay, 2) - 1))} (illustrative)`)}</span>` : ''}</div><div class="ue-v"><b>${esc(money(x.total))}</b><span>${esc(x.once ? 'one-time' : money(x.year1) + ' in year 1')}</span></div></div>`).join('')}
+    <div class="ue-r ue-t"><i></i><div class="ue-l"><b>${esc(sm.infra || sm.channel ? 'Total over ' + sm.N + ' years' : 'Cost of doing nothing, ' + sm.N + ' years')}</b>${sm.revenue && !compact ? `<span>${esc('About ' + pct(sm.altN / sm.N / sm.revenue, 1) + ' of annual revenue a year (top-down check)')}</span>` : ''}</div><div class="ue-v"><b>${esc(money(sm.altN))}</b></div></div></div>`;
+}
+
+VIEWS.simple = {
+  left() {
+
+    return simpleInputs();
+  },
+  right() {
+    const sm = simpleModel(), h = simpleHeadline(sm), por = porOf(), m = R.metrics || {};
+    const compare = sm.infra || sm.channel
+      ? `<div class="row"><div><span class="lab">Value over ${sm.N} years</span><b>${esc(money(sm.altN))}</b></div><div><span class="lab">Vorixs fees</span><b>${esc(money(sm.feeN))}</b></div><div><span class="lab">${sm.channel ? 'Partner keeps' : 'Net value'}</span><b class="pos">${esc(money(sm.infra ? sm.altN - sm.feeN : sm.altN))}</b></div></div>`
+      : `<div class="row"><div><span class="lab">Alternative stack</span><b>${esc(money(sm.altN))}</b></div><div><span class="lab">With Vorixs</span><b>${esc(por ? POR_TXT[por] : money(sm.vxN))}</b></div><div><span class="lab">You save</span><b class="pos">${esc(por ? '—' : money(sm.saveN))}</b></div></div>`;
+    const roiK = `<div><span class="lab">Return on Vorixs</span><b>${esc(por || sm.roi === null ? '—' : (sm.roi * 100).toFixed(0) + '%')}</b><small>${esc('Savings ÷ Vorixs investment, ' + sm.N + ' years')}</small></div>`;
+    const kpis = sm.infra || sm.channel ? '' : sm.pe
+      ? `<div class="kpis k4" style="margin-top:14px">${roiK}<div><span class="lab">One breach (IBM 2025, US)</span><b>${esc(money(sm.pe.breach.value))}</b><small>Context only; not in totals</small></div><div><span class="lab">One migration, per company</span><b>${esc(money(sm.pe.migAvg))}</b><small>Portfolio average</small></div><div><span class="lab">Vorixs for all companies</span><b>${esc(por ? POR_TXT[por] : money(sm.pe.feeAll))}</b><small>a year at steady state</small></div></div>`
+      : `<div class="kpis" style="margin-top:14px">${roiK}<div><span class="lab">Payback incl. one-time</span><b>${esc(por ? 'Needs a price' : m.paybackMonths ? m.paybackMonths + ' months' : 'Not reached')}</b></div><div><span class="lab">Year-1 Vorixs investment</span><b>${esc(por ? POR_TXT[por] : money((sm.fee || [0])[0]))}</b><small>Includes your team's implementation time</small></div></div>`;
+    return `<section class="hero"><span class="lab">${esc(h.kick)}${isDraft() ? ' · DRAFT' : ''}</span><div class="big">${esc(h.big)}</div><p>${esc(h.sub)}</p>${compare}</section>` + kpis +
+      pan(sm.infra || sm.channel ? 'Where the value comes from' : 'What doing nothing costs, workstream by workstream', simpleTable(sm), { lab: 'Unit economics', sub: 'Each line is units × unit cost; the lines stack into the total. Template figures are illustrative until the customer confirms them.' }) +
+      pan(sm.infra || sm.channel ? 'Value by year against Vorixs fees' : 'Cost by year: alternative stack vs Vorixs', '<div class="chart" id="ch-simple"></div>', { lab: 'Every year you wait' }) +
+      pan('Share it', `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="present">Present</button><button class="btn" data-act="dl-deck">Download proposal</button><button class="btn" data-act="print-deck">Print / PDF</button><button class="btn" data-act="dl-csv">Download model (CSV)</button><button class="btn" data-act="ui" data-v="full">Full analysis</button></div>`, { lab: 'Next' });
+  },
+  draw() {
+    const el = $('ch-simple'); if (!el) return; const sm = simpleModel();
+    V.cols(el, { labels: sm.alt.map((_, i) => 'Year ' + (i + 1)), aria: 'Cost by year', stacks: sm.rows.map(x => ({ name: x.label, color: x.color, values: x.y })), line: porOf() ? null : { name: sm.infra || sm.channel ? 'Vorixs fees' : 'With Vorixs', color: '#853447', values: sm.vx } });
+  }
+};
+
 function renderMain() {
   R = calc();
-  if (!views().some(([k]) => k === S.view)) S.view = 'overview';
+  if (!views().some(([k]) => k === S.view)) S.view = views()[0][0];
   const v = VT()[S.view];
   const left = v.left ? v.left() : null;
   $('main').innerHTML = (left ? `<div class="work"><div id="L">${left}</div><div id="RR">${porNote() + v.right()}</div></div>` : `<div id="RR">${porNote() + v.right()}</div>`) + (v.below ? v.below() : '');
@@ -1151,6 +1294,7 @@ function csvModel() {
   const show = riskShown(), evok = evShow();
   const hideEv = k => !evok && /^(ebitda(Y\d)?|ev(Y\d)?|marginBps|grossBudget|evBasis|ebitdaMargin.*)$/.test(k);
   if (!evok) out.push(['Export', 'EBITDA vs plan and enterprise value', EV_PENDING]);
+  { const sm = simpleModel(); sm.rows.forEach(x => out.push(['Unit economics (' + sm.N + ' years)', x.label + ': ' + x.units + ' × ' + x.unit, C.r2(x.total)])); out.push(['Unit economics (' + sm.N + ' years)', sm.infra || sm.channel ? 'Total value' : 'Cost of doing nothing (alternative stack)', C.r2(sm.altN)]); if (!sm.infra && !sm.channel && !porOf()) out.push(['Unit economics (' + sm.N + ' years)', 'With Vorixs', C.r2(sm.vxN)]); }
   if (S.mode === 'infra' || S.mode === 'channel') {
     Object.entries(R.metrics).forEach(([k, v]) => out.push(['Metric', k, v]));
     (R.lines || []).forEach(l => out.push(['Value line', l.label + ' [' + CONF[l.conf] + ']', l.annual]));
@@ -1202,6 +1346,7 @@ main.addEventListener('input', e => {
   if (el.dataset.ov !== undefined) { S.ent.overlapNotes[el.dataset.ov] = el.value; return; }
   if (!el.dataset.p || el.dataset.t === 'sel' || el.dataset.t === 'chk') return;
   if (el.closest('#RR') || el.closest('.cohorts')) return;
+  if (/^ent\.simple\.(tb|costTB)$/.test(el.dataset.p)) return;
   let v = parseIn(el); if (v === undefined) return; if (el.dataset.t === 'part') v = v === null ? 0 : v;
   setp(S, el.dataset.p, v);
   if (el.dataset.t !== 'text' || /customer\.name|label/.test(el.dataset.p)) refresh();
@@ -1231,6 +1376,9 @@ main.addEventListener('change', e => {
   if (p === 'ch.demo') { const c = S.ch.c.caseId; S.ch = newCh(v); applyChCase(S.ch, c); }
   if (p === 'ent.archetype') { S.ent.investmentUnlocked = false; withScope(S.ent); }
   if (/^pf\.cohorts\.\d+\.investment$/.test(p)) S.pf.cohorts[+p.split('.')[2]].por = '';
+
+  if (p === 'ent.simple.tb' || p === 'ent.simple.costTB') { const e = S.ent, sp = simpleInit(e); e.migration.method = 'total'; if (p === 'ent.simple.tb') { const old = C.num(prev) > 0 ? C.num(prev) : C.num(v) || 1; e.migration.total = C.r2(C.num(e.migration.total) / old * C.num(v)); } else e.migration.total = C.r2(C.num(sp.tb) * C.num(v)); e.userSet = e.userSet || {}; e.userSet['migration.total'] = true; }
+  if ((p === 'ent.simple.latency' || p === 'ent.simple.level') && !(S.ent.userSet || {})['compute.altOverhead']) S.ent.compute.altOverhead = Math.round(L.caseAssumptions[S.ent.caseId || 'base'].altOverhead * simpleFactor(S.ent) * 1e6) / 1e6;
   if (p === 'ent.risk.impactRef') { const b = L.breachRefs.find(x => x.id === v); if (b) S.ent.risk.impact = b.value; }
   if (/^pf\.cohorts\.\d+\.archetype$/.test(p)) { const i = +p.split('.')[2]; delete S.pf.cohorts[i].investment; pfEntry(S.pf.cohorts[i]); }
   if (el.dataset.t === 'money' || el.dataset.t === 'int') el.value = fmtIn(v, el.dataset.t);
@@ -1238,12 +1386,13 @@ main.addEventListener('change', e => {
   if (JSON.stringify(prev) !== JSON.stringify(v ?? null)) audit(p.startsWith('cfg.') ? 'Pricing settings changed' : p.startsWith('deal.') ? 'Deal terms changed' : 'Assumption changed', (el.dataset.label || LBL[p] || el.getAttribute('aria-label') || p) + ': ' + showT(prev, el.dataset.t) + ' → ' + showT(v, el.dataset.t));
   const typed = !['sel', 'chk'].includes(el.dataset.t);
   if (el.dataset.t === 'pct') el.value = fmtIn(v, 'pct');
-  if (el.dataset.re || /archetype|\.demo$|pf\.id|\.method$|\.enabled$|marginMode|\.status$|deal\.tier|pf\.cohorts|pf\.scale|pf\.evBasis|inf\.demo|ch\.demo|\.kind$|licenseModel|budgetConfirmed|showEvEarly/.test(p)) renderMain(); else if (!typed || el.closest('#RR')) refresh();
+  if (el.dataset.re || /archetype|\.demo$|pf\.id|\.method$|\.enabled$|marginMode|\.status$|deal\.tier|pf\.cohorts|pf\.scale|pf\.evBasis|inf\.demo|ch\.demo|\.kind$|licenseModel|budgetConfirmed|showEvEarly/.test(p)) renderMain(); else if (S.view === 'simple' && /^(deal\.|ent\.simple\.)/.test(p)) renderMain();  else if (!typed || el.closest('#RR')) refresh();
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v;
   if (a === 'view') { S.view = v; renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'ui') { S.ui = v === 'full' ? 'full' : 'simple'; S.view = S.ui === 'simple' ? 'simple' : 'overview'; audit('View', S.ui === 'simple' ? 'Simple' : 'Full analysis'); renderMain(); window.scrollTo(0, 0); return; }
   if (a === 'aud') { setAudience(v); audit('Audience', AUD[v].name); renderMain(); window.scrollTo(0, 0); return; }
   if (a === 'case') { if (S.mode === 'enterprise') applyCase(S.ent, v); else if (S.mode === 'infra') applyInfCase(S.inf, v); else if (S.mode === 'channel') applyChCase(S.ch, v); else { S.pf.caseId = v; S.pf.commercialization.adoption = L.caseAssumptions[v].adoption; } audit('Scenario case', v); renderMain(); return; }
   if (a === 'about') { aboutDlg(); return; }
@@ -1303,6 +1452,7 @@ const STATE_V = 3;
 function migrate(st) {
   if (!st || typeof st !== 'object' || !st.ent || typeof st.v !== 'number' || st.v > STATE_V) return null;
   st.ent = migrateEnt(st.ent);
+  if (st.ui !== 'simple' && st.ui !== 'full') { st.ui = 'simple'; st.view = 'simple'; } if (!st.simpleN) st.simpleN = 3;
   if (st.ch && !D.channel.some(x => x.id === st.ch.demo)) { st.ch.demo = st.ch.id = D.channel[0].id; }
   if (st.pf && !D.portfolios.some(x => x.id === st.pf.id)) { const P = D.portfolios[st.pf.cohorts && st.pf.cohorts.some(c => /^l/.test(c.id)) ? 1 : 0]; const map = new Map(P.cohorts.map(c => [c.id.split('-')[1] + ':' + c.archetype, c.id])); st.pf.id = P.id; (st.pf.cohorts || []).forEach(c => { const k = String(c.id).split('-').slice(1).join('-') + ':' + c.archetype; if (map.has(k)) c.id = map.get(k); }); }
 

@@ -99,6 +99,17 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 41 | Showing EV early | Any deal lead may show EBITDA vs plan and EV before budget confirmation (unchanged). |
 | 42 | Placeholders | Customizable in Pricing settings: approval bands (start 10% / 20%), below-floor rule (start: CEO), channel minimum (start $0), proposal validity in days and default Vorixs contact (blank: not shown; a deal can name its own contact). |
 
+## Decided: 16 Dec 2026 (Simple view)
+
+| # | Decision | Choice |
+|---|---|---|
+| 43 | Default view | Both builds open on a Simple view ("Cost of waiting"), with a Simple / Full analysis switch. Full analysis is the earlier model, unchanged. |
+| 44 | Simple view method | Cost of doing nothing built bottom-up, workstream by workstream, as units × unit cost (agents × per-agent cost; TB × cost per TB; compute × share affected × processing factor; staff × cost; tools), stacked into one total and checked top-down against annual revenue. |
+| 45 | Builds | One codebase, two builds kept separate for compliance: the deal desk (pricing sheet, approvals) and the customer site (no internal commercial data). |
+| 46 | Archive | The full model before the Simple view is kept on GitHub branch `archive/v1-full-model` and as two frozen private copies (see ARCHIVE.md). |
+
+**Illustrative until Vorixs confirms (flagged for Aaron):** migration cost per TB (derived from the template migration budget ÷ template TB), latency factors (batch 0.75, interactive 1.0, real-time 1.5), security-level factors (standard 1.0, high 1.3, regulated 1.7), template data volumes by company type, and the 10% a year cost of delaying migration. The PE headline cites one breach at $10.22M (IBM 2025, US average) as context only, not in totals; per-company migration uses the library templates ($150K–$10M by company type), not the $10–50M figure from the PE conversation, pending Aaron's decision.
+
 ## Flagged benchmarks (16 Dec 2026)
 
 - **AWS CloudHSM ($1.60/HSM-hour, Virginia):** not verified; AWS shows CloudHSM rates only in its pricing calculator. Illustrative until confirmed for the region.

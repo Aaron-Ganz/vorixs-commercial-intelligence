@@ -26,7 +26,7 @@ function newPf(id) { const p = D.portfolios.find(x => x.id === id) || D.portfoli
 /*@internal*/
 function newDeal(arch, cfg) { return { policy: cfg.pricingPolicy || 'hybrid', commissionBasis: '', refTier: cfg.archetypeTier[arch] || 'enterprise', refCapture: cfg.defaultCapture, tier: cfg.archetypeTier[arch] || 'enterprise', capture: cfg.defaultCapture, listPrice: null, discount: 0, escalator: cfg.escalator, term: cfg.termYears, support: 0, downstream: 0, deploymentFee: 0, deliveryPct: cfg.deliveryPct, commission: 'direct', commissionRate: null, collectedToDate: 0, sync: true, customFloor: 0, approval: { status: 'none', key: '' } }; }
 /*@/internal*/
-let S = { v: 3, mode: 'enterprise', aud: 'enterprise', view: 'overview', display: 'all', ent: newEnt('demo-ent'), pf: newPf('pf-a'), inf: newInf('demo-campus'), ch: newCh('demo-msp'), pres: 0 };
+let S = { v: 3, ui: 'simple', simpleN: 3, mode: 'enterprise', aud: 'enterprise', view: 'simple', display: 'all', ent: newEnt('demo-ent'), pf: newPf('pf-a'), inf: newInf('demo-campus'), ch: newCh('demo-msp'), pres: 0 };
 /*@internal*/S.cfg = clone(CFG0); S.deal = newDeal(S.ent.archetype, S.cfg);/*@/internal*/
 let R = null; // last calc
 let DB = null, USER = null, DL = null, ME = null;
@@ -38,7 +38,7 @@ function applyCase(s, c) {
   const own = s.userSet || {}, dc = (s.discovery && s.discovery.confirmed) || {};
   const put = (path, v) => { if (own[path]) return; const k = path.split('.'), last = k.pop(); const o = k.reduce((x, y) => x && x[y], s); if (o) o[last] = v; };
   put('migration.totalAvoid', a.migAvoid); s.migration.items.forEach((it, i) => put('migration.items.' + i + '.avoid', a.migAvoid));
-  put('compute.altOverhead', a.altOverhead); put('compute.avoidable', a.computeAvoid);
+  put('compute.altOverhead', Math.round(a.altOverhead * simpleFactor(s) * 1e6) / 1e6); put('compute.avoidable', a.computeAvoid);
   put('secops.fteCost', a.secFte); put('secops.fteAvoided', Math.min(a.fteAvoided, C.num(s.secops.fteAltRequired)));
   s.secops.tooling.forEach((t, i) => { if (t.status === 'avoid' || t.status === 'retire') put('secops.tooling.' + i + '.avoid', a.toolingAvoid); });
   if (!dc.growth) put('agents.growth', a.agentGrowth); put('agents.avoidable', a.toolingAvoid);
@@ -132,6 +132,7 @@ const caseOf = () => S.mode === 'enterprise' ? S.ent.caseId : S.mode === 'pe' ? 
 
 /* ---------- Shell ---------- */
 function views() {
+  if (S.ui === 'simple') return [['simple', 'Cost of waiting']];   // Simple view (decided 16 Dec); Full analysis keeps every page
   const v = S.mode === 'enterprise'
     ? (audOf() === 'smb' ? [['overview', 'Overview'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']] : null) || [['overview', 'Overview'], ['discovery', 'Discovery'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['dist', 'Distribution'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
     : S.mode === 'infra' ? [['overview', 'Overview'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
@@ -145,7 +146,7 @@ function renderCtx() {
   const sub = S.mode === 'enterprise' ? [S.ent.customer.industry, A.name].filter(Boolean).join(' · ') : S.mode === 'pe' ? 'Private equity portfolio · ' + int(R.totals.companies) + ' participating companies' : S.mode === 'infra' ? [S.inf.customer.industry, A.name].filter(Boolean).join(' · ') : [PTYPE.find(x => x[0] === S.ch.c.partnerType)?.[1], A.name].filter(Boolean).join(' · ');
   $('ctx').innerHTML = `<div class="who"><b>${esc(who)}</b><span>${esc(sub)}</span></div>
   <div class="acts">/*@internal*/<button class="btn" data-act="save">Save</button><button class="btn" data-act="open">Scenarios</button><button class="btn" data-act="dup">Duplicate</button>/*@/internal*/<button class="btn" data-act="reset">Reset</button><button class="btn pri" data-act="present">Present</button>${INTERNAL ? '<button class="btn" data-act="preview" title="See exactly what the customer sees">Customer view</button><span class="badge int">Internal</span>' : '<button class="badge cus" data-act="about" title="What this analysis is and how to use it">Customer view · About</button>'}</div>
-  <div class="segs"><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
+  <div class="segs"><div class="seg ui" role="group" aria-label="View"><button data-act="ui" data-v="simple" aria-pressed="${S.ui === 'simple'}">Simple</button><button data-act="ui" data-v="full" aria-pressed="${S.ui !== 'simple'}">Full analysis</button></div><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="Scenario case">${CASES.map(([k, l]) => `<button data-act="case" data-v="${k}" aria-pressed="${caseOf() === k}">${l}</button>`).join('')}</div></div>`;
   $('nav').innerHTML = views().map(([k, l]) => `<button data-act="view" data-v="${k}"${S.view === k ? ' aria-current="page"' : ''}>${esc(l)}</button>`).join('');
 }
@@ -720,11 +721,12 @@ async function resolveNames() {
 /*@include ui/investment.js*/
 /*@include ui/proposal.js*/
 /*@include ui/preview.js*/
+/*@include ui/simple.js*/
 
 /* ---------- Render ---------- */
 function renderMain() {
   R = calc();
-  if (!views().some(([k]) => k === S.view)) S.view = 'overview';
+  if (!views().some(([k]) => k === S.view)) S.view = views()[0][0];
   const v = VT()[S.view];
   const left = v.left ? v.left() : null;
   $('main').innerHTML = (left ? `<div class="work"><div id="L">${left}</div><div id="RR">${porNote() + v.right()}</div></div>` : `<div id="RR">${porNote() + v.right()}</div>`) + (v.below ? v.below() : '');
@@ -776,6 +778,7 @@ function csvModel() {
   const show = riskShown(), evok = evShow();
   const hideEv = k => !evok && /^(ebitda(Y\d)?|ev(Y\d)?|marginBps|grossBudget|evBasis|ebitdaMargin.*)$/.test(k);
   if (!evok) out.push(['Export', 'EBITDA vs plan and enterprise value', EV_PENDING]);
+  { const sm = simpleModel(); sm.rows.forEach(x => out.push(['Unit economics (' + sm.N + ' years)', x.label + ': ' + x.units + ' × ' + x.unit, C.r2(x.total)])); out.push(['Unit economics (' + sm.N + ' years)', sm.infra || sm.channel ? 'Total value' : 'Cost of doing nothing (alternative stack)', C.r2(sm.altN)]); if (!sm.infra && !sm.channel && !porOf()) out.push(['Unit economics (' + sm.N + ' years)', 'With Vorixs', C.r2(sm.vxN)]); }
   if (S.mode === 'infra' || S.mode === 'channel') {
     Object.entries(R.metrics).forEach(([k, v]) => out.push(['Metric', k, v]));
     (R.lines || []).forEach(l => out.push(['Value line', l.label + ' [' + CONF[l.conf] + ']', l.annual]));
@@ -828,6 +831,7 @@ main.addEventListener('input', e => {
   if (el.dataset.ov !== undefined) { S.ent.overlapNotes[el.dataset.ov] = el.value; return; }
   if (!el.dataset.p || el.dataset.t === 'sel' || el.dataset.t === 'chk') return;
   if (el.closest('#RR') || el.closest('.cohorts')) return; // results-panel fields commit on change/Enter
+  if (/^ent\.simple\.(tb|costTB)$/.test(el.dataset.p)) return; // these reset the migration budget, so they commit on change
   let v = parseIn(el); if (v === undefined) return; if (el.dataset.t === 'part') v = v === null ? 0 : v;
   setp(S, el.dataset.p, v);
   if (el.dataset.t !== 'text' || /customer\.name|label/.test(el.dataset.p)) refresh();
@@ -857,6 +861,9 @@ main.addEventListener('change', e => {
   if (p === 'ch.demo') { const c = S.ch.c.caseId; S.ch = newCh(v); applyChCase(S.ch, c); }
   if (p === 'ent.archetype') { S.ent.investmentUnlocked = false; withScope(S.ent); }
   if (/^pf\.cohorts\.\d+\.investment$/.test(p)) S.pf.cohorts[+p.split('.')[2]].por = '';
+  // Simple view: data protected and cost per TB set the migration budget; latency and security level scale the alternative's extra processing
+  if (p === 'ent.simple.tb' || p === 'ent.simple.costTB') { const e = S.ent, sp = simpleInit(e); e.migration.method = 'total'; if (p === 'ent.simple.tb') { const old = C.num(prev) > 0 ? C.num(prev) : C.num(v) || 1; e.migration.total = C.r2(C.num(e.migration.total) / old * C.num(v)); } else e.migration.total = C.r2(C.num(sp.tb) * C.num(v)); e.userSet = e.userSet || {}; e.userSet['migration.total'] = true; }
+  if ((p === 'ent.simple.latency' || p === 'ent.simple.level') && !(S.ent.userSet || {})['compute.altOverhead']) S.ent.compute.altOverhead = Math.round(L.caseAssumptions[S.ent.caseId || 'base'].altOverhead * simpleFactor(S.ent) * 1e6) / 1e6;
   if (p === 'ent.risk.impactRef') { const b = L.breachRefs.find(x => x.id === v); if (b) S.ent.risk.impact = b.value; }
   if (/^pf\.cohorts\.\d+\.archetype$/.test(p)) { const i = +p.split('.')[2]; delete S.pf.cohorts[i].investment; pfEntry(S.pf.cohorts[i]); }
   if (el.dataset.t === 'money' || el.dataset.t === 'int') el.value = fmtIn(v, el.dataset.t);
@@ -864,12 +871,13 @@ main.addEventListener('change', e => {
   if (JSON.stringify(prev) !== JSON.stringify(v ?? null)) audit(p.startsWith('cfg.') ? 'Pricing settings changed' : p.startsWith('deal.') ? 'Deal terms changed' : 'Assumption changed', (el.dataset.label || LBL[p] || el.getAttribute('aria-label') || p) + ': ' + showT(prev, el.dataset.t) + ' → ' + showT(v, el.dataset.t));
   const typed = !['sel', 'chk'].includes(el.dataset.t);
   if (el.dataset.t === 'pct') el.value = fmtIn(v, 'pct');
-  if (el.dataset.re || /archetype|\.demo$|pf\.id|\.method$|\.enabled$|marginMode|\.status$|deal\.tier|pf\.cohorts|pf\.scale|pf\.evBasis|inf\.demo|ch\.demo|\.kind$|licenseModel|budgetConfirmed|showEvEarly/.test(p)) renderMain(); else if (!typed || el.closest('#RR')) refresh();
+  if (el.dataset.re || /archetype|\.demo$|pf\.id|\.method$|\.enabled$|marginMode|\.status$|deal\.tier|pf\.cohorts|pf\.scale|pf\.evBasis|inf\.demo|ch\.demo|\.kind$|licenseModel|budgetConfirmed|showEvEarly/.test(p)) renderMain(); else if (S.view === 'simple' && /^(deal\.|ent\.simple\.)/.test(p)) renderMain(); /* Simple view: the pricing sheet and derived unit costs sit beside the inputs */ else if (!typed || el.closest('#RR')) refresh();
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v;
   if (a === 'view') { S.view = v; renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'ui') { S.ui = v === 'full' ? 'full' : 'simple'; S.view = S.ui === 'simple' ? 'simple' : 'overview'; audit('View', S.ui === 'simple' ? 'Simple' : 'Full analysis'); renderMain(); window.scrollTo(0, 0); return; }
   if (a === 'aud') { setAudience(v); audit('Audience', AUD[v].name); renderMain(); window.scrollTo(0, 0); return; }
   if (a === 'case') { if (S.mode === 'enterprise') applyCase(S.ent, v); else if (S.mode === 'infra') applyInfCase(S.inf, v); else if (S.mode === 'channel') applyChCase(S.ch, v); else { S.pf.caseId = v; S.pf.commercialization.adoption = L.caseAssumptions[v].adoption; } audit('Scenario case', v); renderMain(); return; }
   if (a === 'about') { aboutDlg(); return; }
@@ -1036,6 +1044,7 @@ const STATE_V = 3;
 function migrate(st) {
   if (!st || typeof st !== 'object' || !st.ent || typeof st.v !== 'number' || st.v > STATE_V) return null;
   st.ent = migrateEnt(st.ent);
+  if (st.ui !== 'simple' && st.ui !== 'full') { st.ui = 'simple'; st.view = 'simple'; } if (!st.simpleN) st.simpleN = 3;
   if (st.ch && !D.channel.some(x => x.id === st.ch.demo)) { st.ch.demo = st.ch.id = D.channel[0].id; }   // renamed sample ids
   if (st.pf && !D.portfolios.some(x => x.id === st.pf.id)) { const P = D.portfolios[st.pf.cohorts && st.pf.cohorts.some(c => /^l/.test(c.id)) ? 1 : 0]; const map = new Map(P.cohorts.map(c => [c.id.split('-')[1] + ':' + c.archetype, c.id])); st.pf.id = P.id; (st.pf.cohorts || []).forEach(c => { const k = String(c.id).split('-').slice(1).join('-') + ':' + c.archetype; if (map.has(k)) c.id = map.get(k); }); }
   /*@internal*/

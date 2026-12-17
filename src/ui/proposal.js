@@ -122,12 +122,19 @@ function slMethod() {
   const assum = S.mode === 'infra' || S.mode === 'channel' ? modeSummaryParts().assumptions : S.mode === 'pe' ? [['Scenario case', caseOf()], ['Participating companies', int(R.totals.companies)], ['Valuation multiple', C.num(S.pf.multiple, 12) + 'x'], ['Year-1 realization', pct(S.pf.realizationY1)]] : [['Scenario case', caseOf()], ['AI agents in scope', int(S.ent.agents.current)], ['Agent growth', pct(S.ent.agents.growth) + ' a year'], ['Security FTEs avoided', String(S.ent.secops.fteAvoided)], ['Year-1 realization', pct(S.ent.realizationY1)], ['Discount rate', pct(S.ent.finance.discountRate)]];
   return { kick: 'Methodology, assumptions and sources', head: 'Every figure traces to an assumption you can change.', body: two(`<p class="lab">Material assumptions</p>${kv2(assum)}${confMix()}`, `<p class="lab">Method and exclusions</p>${bullets(methodNotes())}<p class="lab" style="margin-top:12px">Sources</p>${bullets(src)}`) };
 }
+// Cost of waiting (Simple view, decided 16 Dec): unit economics by workstream, as static HTML so it prints
+function slWaiting() {
+  const sm = simpleModel(), por = porOf(), h = simpleHeadline(sm), flow = sm.infra || sm.channel;
+  const head = flow ? `${money(sm.altN)} of value over ${sm.N} years, against ${money(sm.feeN)} of Vorixs fees.` : por ? `Doing nothing costs ${money(sm.altN)} over ${sm.N} years.` : `Doing nothing costs ${money(sm.altN)} over ${sm.N} years; with Vorixs, ${money(sm.vxN)}.`;
+  const right = flow ? figs([['Value over ' + sm.N + ' years', sm.altN], ['Vorixs fees', sm.feeN, '', 'ink']]) : figs([['Alternative stack', sm.altN, sm.N + ' years', 'ink'], ['With Vorixs', por ? POR_TXT[por] : sm.vxN, por ? 'Before the Vorixs investment' : sm.N + ' years', 'ink'], ['You save', por ? '—' : sm.saveN], sm.pe ? ['One breach (IBM 2025, US)', sm.pe.breach.value, 'Context only; not in totals', 'ink'] : ['Return on Vorixs', por || sm.roi === null ? '—' : (sm.roi * 100).toFixed(0) + '%', 'Savings ÷ investment', 'ink']]);
+  return { kick: h.kick, head, body: two(right, simpleTable(sm, true), 'wide') };
+}
 function slNext() {
   return { kick: 'Data handling and next steps', head: 'Next: agree scope and success criteria, then run the evaluation.', body: two(`<p class="lab">Next steps</p><div class="steps steps1">${['Confirm scope, success criteria and the budgeted lines', 'Run the 30-day technical evaluation', 'Executive readout with measured results', 'Agreement on the commercial terms'].map((x, i) => `<div><b>${i + 1}</b><span>${esc(x)}</span></div>`).join('')}</div>`,
     `<p class="lab">How this analysis handles your data</p>${bullets(['Figures are calculated in your browser from the inputs shown; the calculator does not send your inputs to Vorixs.', 'Inputs are illustrative until confirmed in discovery or measured in the evaluation.', 'Pricing is indicative and subject to a definitive agreement.', `This analysis is identified as ${analysisId()} for version control.`].concat(propMeta().valid ? ['This proposal is valid until ' + propMeta().valid + '.'] : [], propMeta().contact ? ['Your Vorixs contact: ' + propMeta().contact + '.'] : []))}`) };
 }
 function deck() {
-  const a = audOf(), seq = {
+  const a = audOf(); let seq = {
     smb: [slCover, slExec, slValue, slInvest, slEval, slMethod, slNext],
     enterprise: [slCover, slExec, slValue, slPaths, slAI, slInvest, slEval, slMethod, slNext],
     pe_company: [slCover, slExec, slBudget, slValue, slPaths, slInvest, slEval, slMethod, slNext],
@@ -135,6 +142,8 @@ function deck() {
     infrastructure: [slCover, slExec, slValue, slTenant, slFiveYear, slInvest, slEval, slMethod, slNext],
     channel: [slCover, slExec, slFiveYear, slUnit, slInvest, slEval, slMethod, slNext]
   }[a];
+  if (S.ui === 'simple') seq = [slCover, slWaiting, slInvest, slEval, slNext];   // short deck for the Simple view
+  else seq = seq.slice(0, 2).concat([slWaiting], seq.slice(2));
   return seq.map(f => f()).filter(Boolean);
 }
 function pageHtml(sl, i, n) {

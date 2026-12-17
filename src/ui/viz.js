@@ -50,6 +50,31 @@
     observe(el, draw);
   }
 
+  // Stacked columns by period with an optional overlay line: cfg {labels, stacks:[{name,color,values}], line:{name,color,values}}
+  function cols(el, cfg) {
+    const draw = () => {
+      const W = Math.max(240, el.clientWidth || 600), narrow = W < 460, H = cfg.height || (narrow ? 240 : 290), P = { l: narrow ? 52 : 64, r: narrow ? 8 : 14, t: 18, b: 34 };
+      const n = cfg.labels.length, tot = cfg.labels.map((_, i) => cfg.stacks.reduce((a, s) => a + Math.max(0, s.values[i] || 0), 0));
+      const all = tot.concat(cfg.line ? cfg.line.values : []);
+      const tk = ticks(0, Math.max(1, ...all)), max = tk.hi;
+      const bw = (W - P.l - P.r) / n, x = i => P.l + bw * i + bw * 0.18, w = bw * 0.64, y = v => P.t + (H - P.t - P.b) * (1 - v / (max || 1));
+      let g = '';
+      tk.out.forEach(v => { g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? '#94A3B8' : COL.grid}"/><text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" class="ax">${esc(money(v))}</text>`; });
+      cfg.labels.forEach((l, i) => {
+        let base = 0;
+        cfg.stacks.forEach(s => { const v = Math.max(0, s.values[i] || 0); if (v > 0) g += `<rect x="${x(i)}" y="${y(base + v)}" width="${w}" height="${Math.max(0, y(base) - y(base + v))}" fill="${s.color}"><title>${esc(s.name + ' · ' + l + ': ' + money(v))}</title></rect>`; base += v; });
+        if (!narrow || n <= 5) g += `<text x="${x(i) + w / 2}" y="${y(tot[i]) - 6}" text-anchor="middle" class="lbl" fill="${COL.ink}">${esc(money(tot[i]))}</text>`;
+        g += `<text x="${x(i) + w / 2}" y="${H - 10}" text-anchor="middle" class="ax">${esc(narrow ? String(l).replace('Year ', 'Y') : l)}</text>`;
+      });
+      if (cfg.line) {
+        const pts = cfg.line.values.map((v, i) => [x(i) + w / 2, y(Math.max(0, v || 0))]);
+        g += `<polyline fill="none" stroke="${cfg.line.color}" stroke-width="3" stroke-dasharray="7 4" points="${pts.map(p => p.join(',')).join(' ')}"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#fff" stroke="${cfg.line.color}" stroke-width="2.5"/>`).join('');
+      }
+      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(cfg.aria || 'Stacked columns')}">${g}</svg>` + legend(cfg.stacks.concat(cfg.line ? [Object.assign({ dash: true }, cfg.line)] : []));
+    };
+    observe(el, draw);
+  }
+
   // Waterfall: items [{label, value, kind:'pos'|'neg'|'total'}]
   function waterfall(el, items, cfg = {}) {
     const draw = () => {
@@ -115,5 +140,5 @@
     if (typeof ResizeObserver !== 'undefined') { let w = el.clientWidth; const ro = new ResizeObserver(() => { if (Math.abs(el.clientWidth - w) > 4) { w = el.clientWidth; draw(); } }); ro.observe(el); observers.set(el, ro); }
   }
 
-  root.VXViz = { esc, money, pct, int, bps, parseMoney, line, waterfall, hbars, stack, tornado, COL };
+  root.VXViz = { esc, money, pct, int, bps, parseMoney, line, cols, waterfall, hbars, stack, tornado, COL };
 })(this);

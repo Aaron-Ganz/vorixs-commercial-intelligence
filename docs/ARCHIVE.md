@@ -1,0 +1,11 @@
+# Archive: full model before the Simple view (16 Dec 2026)
+
+The full six-audience model as it stood before the Simple view was added. Everything below can be restored.
+
+| Where | What | How to restore |
+|---|---|---|
+| GitHub | Branch `archive/v1-full-model` at commit `7f38e47` (a local tag `v1-full-model-2026-12-16` marks the same commit; the tag push was refused through this session's connection) | Check out the branch, or reset `main` to it; Vercel redeploys automatically |
+| Claude (frozen copies, private to Aaron) | Deal desk archive: https://claude.ai/artifact/Vytix3ggTZHkYt9dkNiLJ9 · Customer site archive: https://claude.ai/artifact/Wf6CBk3y3GZQ9vy9wrmQSf | Open directly; they never change. The archive deal desk has no team database, so its saves last for the session only |
+| Claude (live copies' history) | Deal desk version `1797471131-dc4e`, customer site version `1797471132-6045` | Restore from each artifact's version history |
+| Vercel | Every production deployment keeps its own permanent deployment address (Vercel dashboard → Deployments → the 16 Dec deployment of `7f38e47`) | Promote that deployment to production, or redeploy the archive branch |
+| Supabase | Unchanged by the Simple view | — |

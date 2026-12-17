@@ -429,6 +429,9 @@
         gross: r2(m.annualGross * n), oneTime: r2(m.oneTime * n), fee: r2(m.annualInvestment * n), ebitda: r2(eb * n), ev: r2(eb * pos(s.finance.multiple) * n), revenue: r2(m.revenue * n), recurring3: r2(sum(inProg(3).map(y => y.net - y.oneTime)) * n),
         three: r2(sum(inProg(3).map(y => y.net)) * n), five: r2(sum(inProg(5).map(y => y.net)) * n), risk: r2(m.riskBenefit * n), pos: m.ebitda >= 0, avoidedFuture: r2(m.avoidedFuture * n), ebitdaVsAlt: r2(m.ebitdaVsAlt * n),
         pathB: r2(r.paths.B.incremental * n), pathC: r2(r.paths.C.incremental * n), oneB: r2(r.paths.B.oneTime * n), oneC: r2(r.paths.C.oneTime * n),
+
+        altY: [1, 2, 3, 4, 5].map(k => { const y = r.years[k - g]; return y ? r2(y.altCost * n) : 0; }), vxY: [1, 2, 3, 4, 5].map(k => { const y = r.years[k - g]; return y ? r2(y.vxCost * n) : 0; }),
+        altRecPerCo: r.paths.B.incremental, migPerCo: r.mig ? r.mig.baseline : 0, feePerCo: m.annualInvestment,
         curve: r.curve ? [0, 1, 2, 3, 4].map(i => { const x = r.curve[i - (g - 1)]; return x ? { agents: x.pop * n, perAgent: x.perAgent * n, alt: x.alt * n, vorixs: x.vorixs * n, net: x.net * n } : { agents: 0, perAgent: 0, alt: 0, vorixs: 0, net: 0 }; }) : null };
     });
     const cm = p.commercialization || {};

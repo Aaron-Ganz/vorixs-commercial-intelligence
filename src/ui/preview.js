@@ -11,7 +11,7 @@ function customerPayload() {
   if (S.pf.showEvEarly) pf.budgetConfirmed = true; delete pf.showEvEarly;
   const inf = clone(S.inf); inf.unlocked = false; const ch = clone(S.ch); ch.unlocked = false;
   const C0 = D.channel.find(x => x.id === ch.demo); if (C0 && C0.neutral && (!ch.label || ch.label === C0.label)) ch.label = C0.neutral;
-  return { meta: propMeta(), v: STATE_V, mode: S.mode, aud: audOf(), view: S.view === 'audit' ? 'overview' : S.view, display: S.display, ent, pf, inf, ch, pres: 0, draft: isDraft() };
+  return { meta: propMeta(), ui: S.ui, simpleN: S.simpleN, v: STATE_V, mode: S.mode, aud: audOf(), view: S.view === 'audit' ? 'overview' : S.view, display: S.display, ent, pf, inf, ch, pres: 0, draft: isDraft() };
 }
 function openPreview() {
   const old = $('pv'); if (old) old.remove();
