@@ -21,6 +21,6 @@ Saved at Aaron's request before Sara's feedback was applied (no Vorixs pricing a
 | Where | What | How to restore |
 |---|---|---|
 | GitHub | Branch `archive/v3-assessment-with-pricing` at commit `0a0b061` | Check out the branch, or reset `main` to it; Vercel redeploys automatically |
-| Claude (frozen copies, private to Aaron) | Deal desk: https://claude.ai/artifact/KF1YNMETEtgcXFDR2P1QM9 · Customer site: https://claude.ai/artifact/4GCcp35YUozxQXwn3GFtTB | Open directly; they never change. The archived deal desk has no team database |
+| Claude (frozen copies, private to Aaron) | Deal desk: https://claude.ai/artifact/KF1YNMETEtgcXFDR2P1QM9 · Customer site: https://claude.ai/artifact/4GCcp35YUozxQXwn3GFtTB | Open directly; the code never changes. The archived deal desk has downloads, its own team storage and teammates' names (added 17 Dec so the pricing app works as before); the deal desk links to it as "Full pricing app" |
 | Claude (live copies' history) | Deal desk version `1797507998-75cd`, customer site version `1797508000-3e47` | Restore from each artifact's version history |
 | Vercel | The 17 Dec production deployment of `0a0b061` keeps its own permanent address | Promote it to production, or redeploy the archive branch |
