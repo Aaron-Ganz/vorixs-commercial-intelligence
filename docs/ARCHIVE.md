@@ -9,3 +9,7 @@ The full six-audience model as it stood before the Simple view was added. Everyt
 | Claude (live copies' history) | Deal desk version `1797471131-dc4e`, customer site version `1797471132-6045` | Restore from each artifact's version history |
 | Vercel | Every production deployment keeps its own permanent deployment address (Vercel dashboard → Deployments → the 16 Dec deployment of `7f38e47`) | Promote that deployment to production, or redeploy the archive branch |
 | Supabase | Unchanged by the Simple view | — |
+
+## Quick price version (16 Dec 2026, evening)
+
+Before the economic assessment became the landing page, the live version (Quick price landing, commit `5225b59`) was saved on branch `archive/v2-quick-price`. To restore it, check out that branch and redeploy.

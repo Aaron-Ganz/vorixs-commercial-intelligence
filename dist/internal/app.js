@@ -132,7 +132,8 @@ const caseOf = () => S.mode === 'enterprise' ? S.ent.caseId : S.mode === 'pe' ? 
 
 /* ---------- Shell ---------- */
 function views() {
-  if (S.ui === 'quick') return [['quick', 'Quick price']];   // landing page (decided 16 Dec)
+  if (S.ui === 'assess') return [['assess', 'Economic assessment']];   // landing page (revised brief, 16 Dec)
+  if (S.ui === 'quick') return [['quick', 'Quick price']];
   if (S.ui === 'simple') return [['simple', 'Cost of waiting']];   // Simple view (decided 16 Dec); Full analysis keeps every page
   const v = S.mode === 'enterprise'
     ? (audOf() === 'smb' ? [['overview', 'Overview'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']] : null) || [['overview', 'Overview'], ['discovery', 'Discovery'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['dist', 'Distribution'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
@@ -147,7 +148,7 @@ function renderCtx() {
   const sub = S.mode === 'enterprise' ? [S.ent.customer.industry, A.name].filter(Boolean).join(' · ') : S.mode === 'pe' ? 'Private equity portfolio · ' + int(R.totals.companies) + ' participating companies' : S.mode === 'infra' ? [S.inf.customer.industry, A.name].filter(Boolean).join(' · ') : [PTYPE.find(x => x[0] === S.ch.c.partnerType)?.[1], A.name].filter(Boolean).join(' · ');
   $('ctx').innerHTML = `<div class="who"><b>${esc(who)}</b><span>${esc(sub)}</span></div>
   <div class="acts"><button class="btn" data-act="save">Save</button><button class="btn" data-act="open">Scenarios</button><button class="btn" data-act="dup">Duplicate</button><button class="btn" data-act="reset">Reset</button><button class="btn pri" data-act="present">Present</button>${INTERNAL ? '<button class="btn" data-act="preview" title="See exactly what the customer sees">Customer view</button><span class="badge int">Internal</span>' : '<button class="badge cus" data-act="about" title="What this analysis is and how to use it">Customer view · About</button>'}</div>
-  <div class="segs"><div class="seg ui" role="group" aria-label="View"><button data-act="ui" data-v="quick" aria-pressed="${S.ui === 'quick'}">Quick price</button><button data-act="ui" data-v="simple" aria-pressed="${S.ui === 'simple'}">Simple</button><button data-act="ui" data-v="full" aria-pressed="${S.ui === 'full'}">Full analysis</button></div><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
+  <div class="segs"><div class="seg ui" role="group" aria-label="View"><button data-act="ui" data-v="assess" aria-pressed="${S.ui === 'assess'}">Assessment</button><button data-act="ui" data-v="quick" aria-pressed="${S.ui === 'quick'}">Quick price</button><button data-act="ui" data-v="simple" aria-pressed="${S.ui === 'simple'}">Simple</button><button data-act="ui" data-v="full" aria-pressed="${S.ui === 'full'}">Full analysis</button></div><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="Scenario case">${CASES.map(([k, l]) => `<button data-act="case" data-v="${k}" aria-pressed="${caseOf() === k}">${l}</button>`).join('')}</div></div>`;
   $('nav').innerHTML = views().map(([k, l]) => `<button data-act="view" data-v="${k}"${S.view === k ? ' aria-current="page"' : ''}>${esc(l)}</button>`).join('');
 }
@@ -739,7 +740,7 @@ function setAudience(a) {
   if (A.mode === 'enterprise' && A.demo && S.ent.demo && !S.ent.edited && S.ent.demo !== A.demo && (a === 'smb' || fromAud === 'smb' || S.ent.demo === 'demo-smb')) {
     S.ent = newEnt(A.demo); applyCase(S.ent, S.ent.caseId); S.deal = newDeal(S.ent.archetype, S.cfg);
   }
-  S.view = S.ui === 'quick' ? 'quick' : S.ui === 'simple' ? 'simple' : 'overview';
+  S.view = S.ui === 'full' ? 'overview' : S.ui;
 }
 
 // Recommendation (16 Dec, pending Aaron's confirmation): customer outputs show EBITDA vs plan and enterprise
@@ -1320,7 +1321,7 @@ function customerPayload() {
   if (S.pf.showEvEarly) pf.budgetConfirmed = true; delete pf.showEvEarly;
   const inf = clone(S.inf); inf.unlocked = false; const ch = clone(S.ch); ch.unlocked = false;
   const C0 = D.channel.find(x => x.id === ch.demo); if (C0 && C0.neutral && (!ch.label || ch.label === C0.label)) ch.label = C0.neutral;
-  return { meta: propMeta(), ui: S.ui, simpleN: S.simpleN, v: STATE_V, mode: S.mode, aud: audOf(), view: S.view === 'audit' ? 'overview' : S.view, display: S.display, ent, pf, inf, ch, pres: 0, draft: isDraft() };
+  return { meta: propMeta(), ui: S.ui, as: S.as, simpleN: S.simpleN, v: STATE_V, mode: S.mode, aud: audOf(), view: S.view === 'audit' ? 'overview' : S.view, display: S.display, ent, pf, inf, ch, pres: 0, draft: isDraft() };
 }
 function openPreview() {
   const old = $('pv'); if (old) old.remove();
@@ -1580,22 +1581,368 @@ ${q.note ? `<p class="n">${esc(q.note)}</p>` : ''}</div>
 <div class="f">${m.contact ? 'Your Vorixs contact: ' + esc(m.contact) + '<br>' : ''}Modeled economics from Vorixs templates over ${simpleN()} years; illustrative until confirmed with your own figures. One breach: ${esc(IBM_US().label || 'IBM Cost of a Data Breach 2025, US average')}. Analysis ${esc(analysisId())}.</div></main></body></html>`;
 }
 
+/* ---------- Economic assessment: the landing page (revised brief, 16 Dec 2026) ----------
+   Rebuilt from Sara's prototype in the Vorixs look. One assessment: expandable cost sections on the left,
+   results that stay in view on the right. Defaults come from our library templates and verified list prices;
+   every value is editable and marked as published, illustrative, scenario or client-provided.
+   Breach exposure and partner revenue are shown separately and never added to savings. */
+const AS_PROFILES = {
+  enterprise: { label: 'Enterprise', arch: 'large-ent', aud: 'enterprise', it: 100e6, tier: 'enterprise' },
+  ai: { label: 'AI platform', arch: 'ai-native', aud: 'enterprise', it: 20e6, tier: 'enterprise' },
+  infra: { label: 'Critical infrastructure', arch: 'crit-infra', aud: 'infrastructure', it: 200e6, tier: 'universal' },
+  pe: { label: 'Private equity', arch: 'ent-software', aud: 'pe_sponsor', it: 30e6, tier: 'enterprise', companies: 20 },
+  partner: { label: 'Commercial partner', arch: 'msp', aud: 'channel', it: 10e6, tier: 'strategic' }
+};
+const AS_TIERS = {
+  continuation: ['Continuation', 50000, '$50K a year'],
+  enterprise: ['Enterprise', 150000, 'from $150K a year'],
+  universal: ['Universal', null, 'custom pricing'],
+  strategic: ['Commercial & Strategic', null, 'custom pricing']
+};
+const AS_CUSTOM_REF = 150000;   // placeholder for custom-priced licences: the published Enterprise starting price (the $250K Universal reference stays internal)
+// Scenario-linked values: [conservative, base, upside]. Avoidable shares follow the prototype and match our case library.
+const AS_CASE = {
+  pq: [2.5, 3.75, 5], growth: [25, 50, 100], overhead: [10, 20, 40], prob: [2, 5, 10], riskred: [10, 25, 50],
+  a0: [25, 50, 75], a1: [25, 50, 75], a2: [25, 50, 75], a3: [10, 25, 50], a4: [25, 50, 75]
+};
+const AS_CI = { conservative: 0, base: 1, upside: 2 };
+const SRC = { pub: 'Published', illus: 'Illustrative', case: 'Scenario', vx: 'Vorixs-reported', client: 'Client figure' };
+const AS_SECTIONS = [
+  { id: 'mig', title: 'Post-quantum migration', status: 'Reduced', cap: 'Deployment on compatible existing infrastructure; embedded integration instead of application refactoring',
+    why: 'Quantum-safe standards mean replacing cryptography across applications, devices and infrastructure.',
+    grows: 'BCG puts the program at 2.5–5% of one year’s IT budget, spread over several years; waiting makes it more expensive.',
+    how: 'Vorixs may reduce hardware replacement and application remediation on compatible systems. It does not remove the whole migration.',
+    fields: [['it', 'Annual IT budget', 1e6, 2e9, 1e6, '$', 'illus', 'Enter the client’s annual IT spend'],
+      ['pq', 'Migration cost, % of one year’s IT budget', 0, 10, 0.25, '%', 'pub', 'BCG (Oct 2025, Dec 2026): 2.5–5% of annual IT spend'],
+      ['start', 'Migration starts in year', 1, 5, 1, 'yr', 'illus', ''],
+      ['spread', 'Years the migration runs', 1, 5, 1, 'yrs', 'illus', 'BCG: critical systems by 2030, most by 2032–33, the rest by 2035'],
+      ['delayYrs', 'Delay path: years the migration is put off', 0, 4, 1, 'yrs', 'illus', ''],
+      ['delayPct', 'Cost increase for each year of delay', 0, 50, 1, '%', 'illus', 'BCG: waiting until 2035 could double the cost (about 8% a year)'],
+      ['a0', 'Share Vorixs could avoid', 0, 100, 5, '%', 'case', 'Pending technical validation']] },
+  { id: 'agents', title: 'AI agent security', status: 'Avoided future expenditure', cap: 'Cryptographically embedded identity and bound permissions, with no per-agent fees within contracted coverage',
+    why: 'Every AI agent needs its own identity, credentials and authorization.',
+    grows: 'Identity products are priced per agent, so the bill rises with every agent added.',
+    how: 'Embedded identity and authorization may avoid separate per-agent licences and authorization infrastructure.',
+    fields: [['agents', 'Agent identities today', 0, 100000, 100, '', 'illus', 'Template estimate for this profile'],
+      ['growth', 'Annual growth in agents', 0, 200, 5, '%', 'case', ''],
+      ['identity', 'Cost per agent identity, a month', 0, 30, 0.5, '$', 'illus', 'List prices checked Dec 2026: Microsoft Entra Workload ID $3, Aembit $20; $8 is an illustrative midpoint'],
+      ['a1', 'Share Vorixs could avoid', 0, 100, 5, '%', 'case', 'Pending technical validation']] },
+  { id: 'crypto', title: 'Cryptographic infrastructure', status: 'Reduced', cap: 'Local key generation and retention, local verification and fewer certificate dependencies',
+    why: 'Keys, certificates, vaults and hardware security modules carry licences, hardware and administration.',
+    grows: 'Key and certificate counts rise with every new application, device and agent.',
+    how: 'Local key generation and verification may reduce reliance on external key, certificate and vault services.',
+    fields: [['keys', 'Managed keys', 0, 200000, 1000, '', 'illus', ''],
+      ['keyprice', 'Cost per key, a month', 0, 5, 0.1, '$', 'pub', 'AWS KMS list price: $1 per key a month (checked Dec 2026)'],
+      ['certs', 'Managed certificates', 0, 20000, 50, '', 'illus', ''],
+      ['certprice', 'Cost per certificate, a year', 0, 500, 5, '$', 'illus', 'Library range: $0–$100 a certificate'],
+      ['vault', 'Vault, HSM and certificate platforms, a year', 0, 2e6, 10000, '$', 'illus', 'Library ranges: cloud HSM $10K–$25K an instance; key or certificate platforms $15K–$300K'],
+      ['a2', 'Share Vorixs could avoid', 0, 100, 5, '%', 'case', 'Pending technical validation']] },
+  { id: 'compute', title: 'Compute and infrastructure', status: 'Avoided future expenditure', cap: 'Efficient cryptographic processing',
+    why: 'Post-quantum algorithms take more processing than today’s encryption.',
+    grows: 'Compute spend grows every year, and the extra processing grows with it.',
+    how: 'Efficient processing may avoid part of the extra capacity. Validate on the client’s own workloads; Vorixs benchmarks are not turned into savings automatically.',
+    fields: [['compute', 'Annual compute spend', 0, 500e6, 1e6, '$', 'illus', 'Template estimate for this profile'],
+      ['cg', 'Annual compute growth', 0, 100, 5, '%', 'illus', ''],
+      ['affected', 'Share of compute doing cryptographic work', 0, 100, 5, '%', 'illus', ''],
+      ['overhead', 'Extra processing for post-quantum cryptography', 0, 60, 5, '%', 'case', 'Meta (2024): about 40% more CPU for an early hybrid key exchange'],
+      ['a3', 'Share Vorixs could avoid', 0, 100, 5, '%', 'case', 'Pending technical validation']] },
+  { id: 'eng', title: 'Engineering and operations', status: 'Reduced', cap: 'Simplified implementation and administration',
+    why: 'New security systems need integration, upkeep and people to run them.',
+    grows: 'Each new tool, key and agent adds administration.',
+    how: 'Simpler implementation may avoid some new hires and integration work. Only hires the client would otherwise make count as savings; time freed up is not counted as cash.',
+    fields: [['fte', 'New security hires needed', 0, 50, 0.5, '', 'illus', 'Template estimate for this profile'],
+      ['salary', 'Loaded cost per hire, a year', 50000, 400000, 5000, '$', 'illus', 'Library: security analyst $150K–$225K, security engineer $175K–$300K'],
+      ['hours', 'One-time integration hours (outside the migration)', 0, 20000, 100, '', 'illus', 'Kept outside the migration so it is not counted twice'],
+      ['rate', 'External engineering rate, an hour', 0, 400, 5, '$', 'illus', ''],
+      ['a4', 'Share Vorixs could avoid', 0, 100, 5, '%', 'case', 'Pending technical validation']] },
+  { id: 'breach', title: 'Breach exposure', sep: true,
+    why: 'A breach brings remediation, disruption, liability and lost business.',
+    grows: 'Exposure rises as more data, systems and agents come into scope.',
+    how: 'Any reduction in risk needs independent evidence. It is shown on its own and never added to savings.',
+    fields: [['prob', 'Chance of a breach in a year', 0, 100, 1, '%', 'case', ''],
+      ['loss', 'Cost of one breach', 0, 50e6, 100000, '$', 'pub', 'IBM Cost of a Data Breach 2025'],
+      ['riskred', 'Assumed reduction in breach risk', 0, 100, 5, '%', 'case', 'Requires independent evidence']] },
+  { id: 'pf', title: 'Portfolio', only: 'pe',
+    why: 'A sponsor can roll the same protection across every participating company.',
+    grows: 'Each new company brings the same migration, agent and infrastructure costs.',
+    how: 'Results multiply across identical companies. The detailed portfolio model handles companies of different types.',
+    fields: [['companies', 'Participating companies', 1, 160, 1, '', 'illus', '']] },
+  { id: 'partner', title: 'Partner revenue', only: 'partner', sep: true,
+    why: 'Partners can embed Vorixs in their own services.',
+    grows: 'Revenue builds as customers adopt.',
+    how: 'Partner contribution is new revenue, shown on its own and kept out of cost savings.',
+    fields: [['customers', 'Customers the partner could sell to', 0, 10000, 50, '', 'illus', ''],
+      ['adopt', 'Share that adopt', 0, 100, 5, '%', 'case', ''],
+      ['upsell', 'Annual price per customer', 0, 100000, 1000, '$', 'illus', ''],
+      ['delivery', 'Annual delivery and wholesale cost per customer', 0, 100000, 1000, '$', 'illus', '']] },
+  { id: 'inv', title: 'Investment in Vorixs',
+    why: 'Every licence includes the full applicable cryptosystem.',
+    grows: 'Price depends on deployment breadth, technology scale, economic value and commercial rights. Clients can expand protection within their contracted estate without feature or per-agent fees.',
+    how: 'Indicative only, not a quote.',
+    fields: [['fee', 'Annual licence per company', 0, 2e6, 10000, '$', 'illus', ''],
+      ['impl', 'One-time implementation per company', 0, 1e6, 5000, '$', 'illus', 'Illustrative']] }
+];
+const AS_FIELDS = {}; AS_SECTIONS.forEach(s => s.fields.forEach(f => { AS_FIELDS[f[0]] = f; }));
+
+function asDefaults(profile, scenario) {
+  const P = AS_PROFILES[profile] || AS_PROFILES.enterprise, A = L.archetypes[P.arch], ci = AS_CI[scenario] ?? 1, c = L.caseAssumptions[['conservative', 'base', 'upside'][ci]];
+  const ref = (L.breachRefs.find(b => b.id === A.breach) || L.breachRefs.find(b => b.id === 'ibm-us') || {});
+  const v = { it: P.it, start: 1, spread: 3, delayYrs: 2, delayPct: 10, agents: A.agents, identity: 8, keys: 10000, keyprice: 1, certs: 250, certprice: 25, vault: 80000,
+    compute: A.compute, cg: 20, affected: 20, fte: A.altFte, salary: c.secFte, hours: 1000, rate: c.extRate, loss: ref.value || 10220000, companies: P.companies || 1,
+    customers: 400, adopt: Math.round(c.adoption * 100), upsell: 25000, delivery: 15000, fee: AS_TIERS[P.tier][1] || AS_CUSTOM_REF, impl: 25000 };
+  Object.entries(AS_CASE).forEach(([k, arr]) => { v[k] = arr[ci]; });
+  return { profile, customer: '', years: 5, scenario: scenario || 'base', tier: P.tier, lossRef: ref.id || 'ibm-us', v, src: {} };
+}
+function asState() {
+  if (!S.as || !S.as.v || !AS_PROFILES[S.as.profile]) S.as = asDefaults('enterprise', 'base');
+  const d = asDefaults(S.as.profile, S.as.scenario === 'custom' ? 'base' : S.as.scenario);
+  Object.keys(d.v).forEach(k => { if (typeof S.as.v[k] !== 'number' || !isFinite(S.as.v[k])) S.as.v[k] = d.v[k]; });
+  S.as.src = S.as.src || {};
+  return S.as;
+}
+
+// The model: per company, five years always (so the 1-, 3- and 5-year figures are available), then sliced to the horizon.
+function asCalc(as = asState()) {
+  const v = as.v, m = as.profile === 'pe' ? Math.max(1, Math.round(v.companies)) : 1, Y = 5, y = as.years;
+  const M = v.it * v.pq / 100, spread = Math.max(1, Math.round(v.spread)), start = Math.max(1, Math.round(v.start));
+  const migIn = (yr, s0, total) => (yr >= s0 && yr < s0 + spread ? total / spread : 0);
+  const dY = Math.max(0, Math.round(v.delayYrs)), Md = M * Math.pow(1 + v.delayPct / 100, dY);
+  const cats = ['mig', 'agents', 'crypto', 'compute', 'eng'], share = [v.a0, v.a1, v.a2, v.a3, v.a4].map(x => x / 100);
+  const years = [];
+  for (let i = 0; i < Y; i++) {
+    const yr = i + 1;
+    const conv = [migIn(yr, start, M), v.agents * Math.pow(1 + v.growth / 100, i) * v.identity * 12, v.keys * v.keyprice * 12 + v.certs * v.certprice + v.vault,
+      v.compute * Math.pow(1 + v.cg / 100, i) * v.affected / 100 * v.overhead / 100, v.fte * v.salary + (i === 0 ? v.hours * v.rate : 0)].map(x => x * m);
+    const resid = conv.map((x, j) => x * (1 - share[j])), avoided = conv.map((x, j) => x - resid[j]);
+    const fee = v.fee * m, impl = i === 0 ? v.impl * m : 0;
+    const delay = conv.reduce((a, b) => a + b, 0) - conv[0] + migIn(yr, start + dY, Md) * m;
+    const oneTime = avoided[0] + (i === 0 ? v.hours * v.rate * m * share[4] : 0);
+    years.push({ yr, conv, resid, avoided, fee, impl, convT: conv.reduce((a, b) => a + b, 0), vxT: resid.reduce((a, b) => a + b, 0) + fee + impl, delayT: delay, avoidT: avoided.reduce((a, b) => a + b, 0), oneTime });
+  }
+  const sum = (n, f) => years.slice(0, n).reduce((a, r) => a + f(r), 0);
+  const cum = n => sum(n, r => r.avoidT - r.fee - r.impl);
+  const H = years.slice(0, y), gross = sum(y, r => r.convT), avoided = sum(y, r => r.avoidT), lic = sum(y, r => r.fee), impl = sum(y, r => r.impl);
+  const net = avoided - lic - impl, invest = lic + impl;
+  // Payback: licence and implementation are paid at the start of each year; avoided spend builds up month by month.
+  let payback = null, A = 0, I = 0; for (const r of years) { I += r.fee + r.impl; const need = I - A; if (need <= 0) { payback = (r.yr - 1) * 12; break; } if (r.avoidT > 0 && need <= r.avoidT) { payback = (r.yr - 1) * 12 + Math.max(1, Math.ceil(12 * need / r.avoidT)); break; } A += r.avoidT; }
+  const last = years[y - 1], recurring = last.avoidT - last.avoided[0] - (y === 1 ? v.hours * v.rate * m * share[4] : 0);
+  const deferred = Md * m * Math.max(0, Math.min(spread, start + dY + spread - 1 - y)) / spread;
+  return {
+    m, y, years: H, all: years, cats, share, gross, avoided, lic, impl, net, invest, pct: gross ? net / gross : 0, roi: invest ? net / invest : null, payback: payback !== null && payback <= y * 12 ? payback : null,
+    catConv: cats.map((_, j) => sum(y, r => r.conv[j])), catAvoid: cats.map((_, j) => sum(y, r => r.avoided[j])),
+    oneTime: sum(y, r => r.oneTime), recurring, ebitda: recurring - last.fee, cum1: cum(1), cum3: cum(3), cum5: cum(5),
+    delayCost: (Md - M) * m, delayed: dY, deferred, withVx: sum(y, r => r.vxT), delayTot: sum(y, r => r.delayT),
+    risk: v.prob / 100 * v.loss * v.riskred / 100 * m, partner: v.customers * v.adopt / 100 * (v.upsell - v.delivery), M: M * m
+  };
+}
+
+// Number boxes show dollars with commas; whatever is typed is read back as a plain number.
+const asBox = (x, u) => u === '$' ? '$' + (Math.round(x * 100) / 100).toLocaleString('en-US') : String(+(+x).toFixed(4));
+const asParse = t => parseFloat(String(t).replace(/[$,\s%]/g, ''));
+const asMoney = x => (x < 0 ? '−' : '') + money(Math.abs(x));
+const asUnit = (x, u) => u === '$' ? money(x) : u === '%' ? `${+x.toFixed(2)}%` : u === 'yr' ? `Year ${x}` : u === 'yrs' ? `${x} year${x === 1 ? '' : 's'}` : int(x);
+function asField(f, as) {
+  const [k, lab, min, max, step, u, src, note] = f, val = as.v[k], mine = as.src[k] === 'client';
+  const tag = mine ? SRC.client : SRC[src];
+  return `<div class="asf-row"><div class="asf-h"><label for="asr-${k}">${esc(lab)}</label><input class="asf asn" id="asn-${k}" data-k="${k}" type="text" inputmode="decimal" value="${esc(asBox(val, u))}" aria-label="${esc(lab)} exact value"></div>
+    <input class="asf" id="asr-${k}" data-k="${k}" type="range" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${esc(lab)}">
+    <div class="asf-e"><span>${esc(asUnit(min, u))}</span><span class="asf-src${mine ? ' mine' : ''}" id="ass-${k}">${esc(tag)}${note && !mine ? ' · ' + esc(note) : ''}</span><span>${esc(asUnit(max, u))}</span></div></div>`;
+}
+function asSection(s, i, as, r) {
+  if (s.only && s.only !== as.profile) return '';
+  const total = s.id === 'breach' ? asMoney(r.risk) + ' a year' : s.id === 'partner' ? asMoney(r.partner) + ' a year' : s.id === 'inv' ? asMoney(r.invest) : s.id === 'pf' ? int(r.m) + ' companies' : asMoney(r.catConv[r.cats.indexOf(s.id)] || 0);
+  const tier = s.id === 'inv' ? `<div class="asf-row"><label for="as-tier">Licence</label><select class="asf" id="as-tier" data-k="tier">${Object.entries(AS_TIERS).map(([k, t]) => `<option value="${k}"${as.tier === k ? ' selected' : ''}>${esc(t[0])} · ${esc(t[2])}</option>`).join('')}</select></div>` : '';
+  const ref = s.id === 'breach' ? `<div class="asf-row"><label for="as-loss">Breach benchmark</label><select class="asf" id="as-loss" data-k="lossRef">${L.breachRefs.map(b => `<option value="${b.id}"${as.lossRef === b.id ? ' selected' : ''}>${esc(b.label.replace('IBM Cost of a Data Breach 2025: ', 'IBM 2025, '))} · ${esc(money(b.value))}</option>`).join('')}</select></div>` : '';
+  return `<details class="as-sec"${i < 2 ? ' open' : ''}><summary><span class="as-n">${String(i + 1).padStart(2, '0')}</span><span class="as-t">${esc(s.title)}</span><b id="ast-${s.id}">${esc(total)}</b></summary>
+    <dl class="as-why"><dt>Why it exists</dt><dd>${esc(s.why)}</dd><dt>Why it grows</dt><dd>${esc(s.grows)}</dd><dt>${s.id === 'inv' ? 'Note' : 'How Vorixs could help'}</dt><dd>${esc(s.how)}</dd></dl>
+    ${tier}${ref}${s.fields.map(f => asField(f, as)).join('')}
+    ${s.status ? `<p class="as-status"><span class="as-chip">${esc(s.status)}</span><span class="as-chip warn">Pending technical validation</span><span class="note">${esc(s.cap)}</span></p>` : ''}
+    ${s.id === 'inv' ? `<p class="note">Internal: Universal reference $250K a year. Enter the proposed annual investment; the deal desk pricing and approvals sit in the detail.</p>` + '' : ''}</details>`;
+}
+function asChart(r) {
+  const pts = k => [0].concat(r.years.map((_, i) => r.years.slice(0, i + 1).reduce((a, x) => a + x[k], 0)));
+  const p = pts('convT'), d = pts('delayT'), w = pts('vxT'), max = Math.max(1, ...p, ...d, ...w), n = r.y;
+  const sm = window.innerWidth < 600, fs = sm ? 19 : 11, x0 = sm ? 96 : 70, H = sm ? 300 : 232;   // phones get larger labels in the same drawing
+  const X = i => x0 + i * (545 - x0) / n, Yp = x => (H - 32) - x / max * (H - 57);
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const val = max * i / 4; g += `<line x1="${x0}" x2="545" y1="${Yp(val)}" y2="${Yp(val)}" stroke="#E3E8F1"/><text x="${x0 - 8}" y="${Yp(val) + fs / 3}" text-anchor="end" font-size="${fs}" fill="#5E6B85">${esc(money(val))}</text>`; }
+  for (let i = 0; i <= n; i++) g += `<text x="${X(i)}" y="${H - 8}" text-anchor="${i === n ? 'end' : 'middle'}" font-size="${fs}" fill="#5E6B85">${i ? (sm && n > 3 ? 'Y' : 'Year ') + i : 'Today'}</text>`;
+  [[p, '#8795AE', 'Conventional'], [d, '#853447', 'Delay'], [w, '#2943C4', 'With Vorixs']].forEach(([arr, col, lab]) => {
+    g += `<polyline points="${arr.map((x, i) => X(i) + ',' + Yp(x)).join(' ')}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"${lab === 'Delay' ? ' stroke-dasharray="7 5"' : ''}/>`;
+    g += `<circle cx="${X(n)}" cy="${Yp(arr[n])}" r="4" fill="${col}"/>`;
+  });
+  return `<svg class="as-chart" viewBox="0 0 560 ${H}" role="img" aria-label="Cumulative spend: conventional ${esc(money(p[n]))}, delay ${esc(money(d[n]))}, with Vorixs ${esc(money(w[n]))}">${g}</svg>`;
+}
+function asResults() {
+  const as = asState(), r = asCalc(as), P = AS_PROFILES[as.profile], N = r.y, pe = as.profile === 'pe';
+  const kp = [['Return on investment', r.roi === null ? '—' : `${Math.round(r.roi * 100)}%`], ['Payback', r.payback === null ? `Beyond ${N} year${N > 1 ? 's' : ''}` : `${r.payback} months`],
+    [`Cost of delaying ${r.delayed} year${r.delayed === 1 ? '' : 's'}`, asMoney(r.delayCost)], pe ? ['Recurring EBITDA improvement', asMoney(r.ebitda) + ' a year'] : ['Modeled spend reduction', `${(r.pct * 100).toFixed(1).replace('-', '−')}%`]];
+  const rows = AS_SECTIONS.filter(s => s.status).map((s, j) => `<tr><td><b>${esc(s.title)}</b><span class="as-cap">${esc(s.status)} · ${esc(s.cap)}</span></td><td>${esc(money(r.catConv[j]))}</td><td>${esc(money(r.catConv[j] - r.catAvoid[j]))}</td><td class="pos">${esc(money(r.catAvoid[j]))}</td></tr>`).join('');
+  const mx = Math.max(1, ...r.catAvoid);
+  const bars = AS_SECTIONS.filter(s => s.status).map((s, j) => `<div class="as-bar"><div class="as-bl"><span>${esc(s.title)}</span><b>${esc(money(r.catAvoid[j]))}</b></div><div class="as-tr"><i style="width:${(100 * r.catAvoid[j] / mx).toFixed(1)}%"></i></div></div>`).join('');
+  const tot = [['Gross potential avoidance', r.avoided], [`Vorixs licensing, ${N} year${N > 1 ? 's' : ''}`, -r.lic], ['Implementation', -r.impl], ['Net potential savings', r.net, 'b'], ['Total spend with Vorixs', r.withVx],
+    ['One-time spend avoided', r.oneTime], [`Recurring spend avoided, year ${N}`, r.recurring]].concat(pe ? [['Capital preserved (one-time avoided)', r.oneTime]] : []);
+  const late = r.deferred > 0 ? ` On the delay path, ${money(r.deferred)} of migration still falls after year ${N}.` : '';
+  return `<section class="as-out">
+    <div class="as-hero"><div><small>Projected conventional spend · ${N} year${N > 1 ? 's' : ''}</small><b>${esc(money(r.gross))}</b><span>${esc(P.label)}${pe ? ` · ${int(r.m)} companies` : ''} · ${esc(asScenarioLabel(as.scenario))} case</span></div>
+      <div><small>Potential net savings with Vorixs</small><b>${esc(asMoney(r.net))}</b><span>${(r.pct * 100).toFixed(1).replace('-', '−')}% of modeled spend</span></div></div>
+    <div class="kpis k4 as-k">${kp.map(([l, v]) => `<div><span class="lab">${esc(l)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    <h3 class="as-h3">The widening cost of security</h3>
+    <div class="as-leg"><span><i style="background:#8795AE"></i>Conventional</span><span><i class="dash"></i>Delay</span><span><i style="background:#2943C4"></i>With Vorixs</span></div>
+    ${asChart(r)}
+    <p class="note">Cumulative spend. The delay path keeps today’s costs and moves the migration ${r.delayed} year${r.delayed === 1 ? '' : 's'} later at a higher price.${esc(late)}</p>
+    <h3 class="as-h3">Where the savings come from</h3>${bars}
+    <div class="scroll"><table class="as-tbl"><thead><tr><th>Expense</th><th>Conventional</th><th>With Vorixs</th><th>Avoided</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <h3 class="as-h3">Investment and net benefit</h3>
+    <table class="as-tbl as-tot"><tbody>${tot.map(([l, x, b]) => `<tr${b ? ' class="b"' : ''}><td>${esc(l)}</td><td>${esc(asMoney(x))}</td></tr>`).join('')}
+      <tr><td>Net savings after 1 · 3 · 5 years</td><td>${esc([r.cum1, r.cum3, r.cum5].map(asMoney).join(' · '))}</td></tr></tbody></table>
+    <p class="as-sepn"><b>Breach exposure, kept separate:</b> ${esc(money(r.risk))} a year of risk-adjusted benefit (${as.v.prob}% chance × ${esc(money(as.v.loss))} × ${as.v.riskred}% risk reduction${r.m > 1 ? ` × ${int(r.m)} companies` : ''}). Not included in savings.</p>
+    ${as.profile === 'partner' ? `<p class="as-sepn"><b>Partner revenue, kept separate:</b> ${esc(money(r.partner))} a year of contribution from embedded protection. Not included in savings.</p>` : ''}
+    <div class="as-acts"><button class="btn pri" data-act="as-doc">Download assessment</button><button class="btn" data-act="as-csv">Download model</button><button class="btn" data-act="as-print">Print / PDF</button>${detailOk() ? '<button class="btn" data-act="ui" data-v="simple">See the detail</button>' : ''}</div>
+    <p class="as-warn">Avoidable shares, growth and the delay premium are scenario assumptions, not verified Vorixs outcomes. No product retirement is technically approved; each saving is pending technical validation. Breach exposure and partner revenue are excluded from savings. Costs are kept in separate categories so nothing is counted twice.</p>
+  </section>`;
+}
+const asScenarioLabel = s => ({ conservative: 'Conservative', base: 'Base', upside: 'Upside', custom: 'Customized' }[s] || 'Base');
+
+VIEWS.assess = {
+  noPor: true,
+  top() {
+    const as = asState();
+    return `<section class="as-top"><h1>The cost of doing nothing.</h1><p>What securing your technology estate will cost as you scale, and what Vorixs could save.</p>
+      <div class="as-tool"><div><label for="as-cust">Client</label><input class="asf" id="as-cust" data-k="customer" type="text" placeholder="Client name" value="${esc(as.customer)}"></div>
+      <div><label for="as-prof">Client profile</label><select class="asf" id="as-prof" data-k="profile">${Object.entries(AS_PROFILES).map(([k, p]) => `<option value="${k}"${as.profile === k ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
+      <div><label for="as-yrs">Horizon</label><select class="asf" id="as-yrs" data-k="years">${[1, 3, 5].map(n => `<option value="${n}"${as.years === n ? ' selected' : ''}>${n} year${n > 1 ? 's' : ''}</option>`).join('')}</select></div>
+      <div><label for="as-scn">Scenario</label><select class="asf" id="as-scn" data-k="scenario">${['conservative', 'base', 'upside', 'custom'].map(s => `<option value="${s}"${as.scenario === s ? ' selected' : ''}>${asScenarioLabel(s)}</option>`).join('')}</select></div></div>
+</section><div class="as-mini" id="asMini" aria-live="polite"></div>`;
+  },
+  left() {
+    const as = asState(), r = asCalc(as);
+    const shown = AS_SECTIONS.filter(s => !s.only || s.only === as.profile);
+    return `<section class="pan as-in"><span class="lab">The economic drivers</span><p class="note" style="margin:4px 0 6px">Move a slider or type an exact value. Every default is editable and labeled by source.</p>${shown.map((s, i) => asSection(s, i, as, r)).join('')}</section>`;
+  },
+  right: asResults,
+  draw() {
+    const as = asState(), r = asCalc(as), mini = $('asMini');
+    if (mini) mini.innerHTML = `<span>Conventional · ${r.y} yr <b>${esc(money(r.gross))}</b></span><span>Net savings <b>${esc(asMoney(r.net))}</b></span>`;
+    AS_SECTIONS.forEach(s => { const el = $('ast-' + s.id); if (!el) return; const j = r.cats.indexOf(s.id); el.textContent = s.id === 'breach' ? asMoney(r.risk) + ' a year' : s.id === 'partner' ? asMoney(r.partner) + ' a year' : s.id === 'inv' ? asMoney(r.invest) : s.id === 'pf' ? int(r.m) + ' companies' : asMoney(r.catConv[j] || 0); });
+  }
+};
+
+// Inputs: sliders and number boxes stay in step; the results redraw as you move.
+function asSet(k, raw, from) {
+  const as = asState(), f = AS_FIELDS[k]; if (!f) return;
+  let x = asParse(raw); if (!isFinite(x)) { const n = $('asn-' + k); if (n) n.value = asBox(asState().v[k], f[5]); return; }
+  x = Math.min(f[3], Math.max(f[2], x));
+  as.v[k] = x; as.src[k] = 'client';
+  if (k === 'loss') as.lossRef = 'custom';
+  if (AS_CASE[k] && as.scenario !== 'custom') { as.scenario = 'custom'; const s = $('as-scn'); if (s) s.value = 'custom'; }
+  const n = $('asn-' + k), sl = $('asr-' + k), t = $('ass-' + k);
+  if (n) n.value = asBox(x, f[5]); if (sl && from !== 'r') sl.value = x;
+  if (t) { t.textContent = SRC.client; t.classList.add('mine'); }
+  refresh();
+}
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.classList || !el.classList.contains('asf')) return;
+  const k = el.dataset.k;
+  if (k === 'customer') { asState().customer = el.value.slice(0, 120); persist(); return; }
+  if (el.type === 'range') asSet(k, el.value, 'r');
+});
+document.addEventListener('change', e => {
+  const el = e.target; if (!el.classList || !el.classList.contains('asf')) return;
+  const as = asState(), k = el.dataset.k;
+  if (k === 'customer') { as.customer = el.value.slice(0, 120); audit('Assessment client', as.customer || '(blank)'); persist(); return; }
+  if (k === 'profile') { const keep = { customer: as.customer, years: as.years }; S.as = Object.assign(asDefaults(el.value, as.scenario === 'custom' ? 'base' : as.scenario), keep); audit('Assessment profile', AS_PROFILES[el.value].label); toast(AS_PROFILES[el.value].label + ' defaults loaded'); renderMain(); return; }
+  if (k === 'years') { as.years = +el.value || 5; refresh(); return; }
+  if (k === 'scenario') { as.scenario = el.value; if (AS_CI[el.value] !== undefined) Object.entries(AS_CASE).forEach(([key, arr]) => { as.v[key] = arr[AS_CI[el.value]]; delete as.src[key]; }); audit('Assessment scenario', asScenarioLabel(el.value)); renderMain(); return; }
+  if (k === 'tier') { as.tier = el.value; const t = AS_TIERS[el.value]; as.v.fee = t[1] || AS_CUSTOM_REF; delete as.src.fee; renderMain(); return; }
+  if (k === 'lossRef') { as.lossRef = el.value; const b = L.breachRefs.find(x => x.id === el.value); if (b) { as.v.loss = b.value; delete as.src.loss; } renderMain(); return; }
+  if (el.classList.contains('asn')) asSet(k, el.value, 'n');
+});
+
+// See the detail: carry the client, profile and main drivers into the detailed model so the numbers line up.
+function asToModel() {
+  const as = asState(), P = AS_PROFILES[as.profile], v = as.v;
+  try {
+    setAudience(P.aud);
+    if (P.aud === 'enterprise') {
+      if (S.ent.archetype !== P.arch) { const nm = S.ent.customer.name; S.ent = C.fromArchetype(P.arch, S.ent.caseId || 'base', { customer: { name: nm } }); S.ent.demo = ''; S.deal = newDeal(P.arch, S.cfg); S.ent.investmentUnlocked = false; withScope(S.ent); }
+      if (as.customer) S.ent.customer.name = as.customer;
+      S.ent.agents.current = Math.round(v.agents); S.ent.agents.growth = v.growth / 100;
+      S.ent.migration.method = 'total'; S.ent.migration.total = Math.round(v.it * v.pq / 100);
+      S.ent.compute.eligible = v.compute; S.ent.compute.affected = v.affected / 100; S.ent.compute.altOverhead = v.overhead / 100;
+      S.ent.secops.fteAltRequired = v.fte; S.ent.secops.fteCost = v.salary;
+      S.ent.userSet = Object.assign(S.ent.userSet || {}, { 'migration.total': true, 'compute.altOverhead': true });
+    } else if (P.aud === 'pe_sponsor') { quickCompanies(v.companies); if (as.customer) S.pf.label = as.customer; }
+    else if (P.aud === 'channel') { S.ch.c.addressable = Math.round(v.customers); if (as.customer) S.ch.customer.name = as.customer; }
+    else if (P.aud === 'infrastructure' && as.customer) S.inf.customer.name = as.customer;
+  } catch (err) { console.error(err); }
+}
+
+function asDoc() {
+  const as = asState(), r = asCalc(as), P = AS_PROFILES[as.profile], who = as.customer || 'Illustrative ' + P.label.toLowerCase(), N = r.y, m = propMeta();
+  const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const cats = AS_SECTIONS.filter(s => s.status);
+  const assumptions = AS_SECTIONS.filter(s => !s.only || s.only === as.profile).flatMap(s => s.fields.map(f => [s.title, f[1], asUnit(as.v[f[0]], f[5]), as.src[f[0]] === 'client' ? SRC.client : SRC[f[6]], f[7] || '']));
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vorixs economic impact assessment · ${esc(who)}</title>
+<style>body{margin:0;background:#F5F6FA;color:#101B30;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}.pg{max-width:860px;margin:0 auto;background:#fff}
+.top{background:linear-gradient(115deg,#2943C4,#171C59);color:#fff;padding:30px 44px 36px}.top b{letter-spacing:.32em;font-size:20px}.top p{margin:4px 0 0;color:#DCE5FF}
+h1{font:400 38px/1.12 Georgia,serif;margin:24px 0 6px}h2{font:400 24px/1.2 Georgia,serif;margin:0 0 12px}.in{padding:8px 44px 30px}section{padding:26px 0;border-bottom:1px solid #DCE4EF}
+.k{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#2943C4;font-weight:700;margin:0 0 6px}.hero{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:8px 0}
+.hero div{background:#F2F5FC;padding:16px 18px}.hero small{display:block;font-size:12px;color:#5E6B85}.hero b{font:400 34px Georgia,serif}.hero .pos b{color:#2943C4}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 6px;border-bottom:1px solid #DCE4EF;text-align:right;vertical-align:top}td:first-child,th:first-child{text-align:left}th{font-size:12px;color:#5E6B85;font-weight:600}
+.pos{color:#2943C4;font-weight:600}.c{display:block;font-size:12px;color:#5E6B85}.sep{background:#F7F0F0;color:#853447;padding:12px 14px;font-size:14px;margin:14px 0 0}.f{padding:18px 44px 26px;font-size:12px;color:#5E6B85}
+ul{padding-left:20px}li{margin:4px 0}@media(max-width:600px){.top,.in,.f{padding-left:20px;padding-right:20px}.hero{grid-template-columns:1fr}h1{font-size:30px}}@media print{body{background:#fff}section{break-inside:avoid}}</style></head>
+<body><main class="pg"><div class="top"><b>VORIXS</b><p>Economic impact assessment · ${esc(date)}</p><h1>${esc(who)}</h1><p>${esc(P.label)}${as.profile === 'pe' ? ` · ${int(r.m)} companies` : ''} · ${N}-year view · ${esc(asScenarioLabel(as.scenario))} case</p></div><div class="in">
+<section><p class="k">01 · Why act now</p><h2>Three pressures are converging on security budgets.</h2><ul>
+<li><b>Quantum decryption.</b> Migrating to quantum-safe cryptography is a multiyear program; BCG estimates 2.5–5% of one year’s IT spend and recommends moving critical-data systems by 2030.</li>
+<li><b>Rogue AI agents.</b> Every agent needs identity, authorization and credentials, and most products charge per agent, so costs climb with adoption.</li>
+<li><b>Data breaches.</b> A single breach averaged ${esc(money(as.v.loss))} (${esc((L.breachRefs.find(b => b.id === as.lossRef) || {}).label || 'client estimate')}).</li></ul></section>
+<section><p class="k">02 · What it could cost</p><h2>${esc(money(r.gross))} of conventional spend over ${N} year${N > 1 ? 's' : ''}.</h2>
+<table><thead><tr><th>Expense</th><th>Over ${N} year${N > 1 ? 's' : ''}</th></tr></thead><tbody>${cats.map((s, j) => `<tr><td>${esc(s.title)}<span class="c">${esc(s.grows)}</span></td><td>${esc(money(r.catConv[j]))}</td></tr>`).join('')}</tbody></table>
+<p>Putting the migration off ${r.delayed} year${r.delayed === 1 ? '' : 's'} adds about ${esc(money(r.delayCost))} to its cost.</p></section>
+<section><p class="k">03 · What Vorixs could change</p><h2>Specific expenses, each tied to a Vorixs capability.</h2>
+<table><thead><tr><th>Expense</th><th>With Vorixs</th><th>Avoided</th></tr></thead><tbody>${cats.map((s, j) => `<tr><td>${esc(s.title)}<span class="c">${esc(s.cap)} · ${esc(s.status)}, pending technical validation</span></td><td>${esc(money(r.catConv[j] - r.catAvoid[j]))}</td><td class="pos">${esc(money(r.catAvoid[j]))}</td></tr>`).join('')}</tbody></table></section>
+<section><p class="k">04 · What you could save</p><h2>${esc(asMoney(r.net))} potential net savings after licensing and implementation.</h2>
+<div class="hero"><div><small>Projected conventional spend</small><b>${esc(money(r.gross))}</b></div><div class="pos"><small>Potential net savings</small><b>${esc(asMoney(r.net))}</b></div></div>
+<table><tbody><tr><td>Gross potential avoidance</td><td>${esc(money(r.avoided))}</td></tr><tr><td>Vorixs licensing (indicative, not a quote)</td><td>${esc(asMoney(-r.lic))}</td></tr><tr><td>Implementation</td><td>${esc(asMoney(-r.impl))}</td></tr>
+<tr><td><b>Net potential savings</b></td><td class="pos">${esc(asMoney(r.net))}</td></tr><tr><td>Return on investment · payback</td><td>${r.roi === null ? '—' : Math.round(r.roi * 100) + '%'} · ${r.payback === null ? 'beyond the horizon' : r.payback + ' months'}</td></tr>
+<tr><td>One-time · recurring (year ${N}) spend avoided</td><td>${esc(money(r.oneTime))} · ${esc(money(r.recurring))}</td></tr><tr><td>Net savings after 1 · 3 · 5 years</td><td>${esc([r.cum1, r.cum3, r.cum5].map(asMoney).join(' · '))}</td></tr>
+${as.profile === 'pe' ? `<tr><td>Recurring EBITDA improvement across the portfolio</td><td>${esc(asMoney(r.ebitda))} a year</td></tr>` : ''}</tbody></table>
+<p class="sep">Kept separate from savings: ${esc(money(r.risk))} a year of risk-adjusted breach benefit${as.profile === 'partner' ? ` and ${esc(money(r.partner))} a year of partner contribution` : ''}.</p></section>
+<section><p class="k">05 · How we validate it</p><h2>Every assumption is tested during the evaluation.</h2>
+<table><thead><tr><th>Assumption</th><th>Value</th><th>Source</th></tr></thead><tbody>${assumptions.map(a => `<tr><td>${esc(a[1])}<span class="c">${esc(a[0])}</span></td><td>${esc(a[2])}</td><td>${esc(a[3])}${a[4] ? `<span class="c">${esc(a[4])}</span>` : ''}</td></tr>`).join('')}</tbody></table>
+<p>Avoidable shares are scenario assumptions pending technical validation of each Vorixs capability on the client’s systems. Vorixs-reported performance is not turned into savings until it is measured.</p></section></div>
+<div class="f">${m.contact ? 'Your Vorixs contact: ' + esc(m.contact) + '<br>' : ''}Indicative economics for discussion, not a quote. Sources: BCG, “How Quantum Computing Will Upend Cybersecurity” (Oct 2025) and “AI Has Accelerated the Race to Post-Quantum Cryptography” (Dec 2026); IBM Cost of a Data Breach 2025; AWS, Microsoft and Aembit list prices checked December 2026. Analysis ${esc(analysisId())}.</div></main></body></html>`;
+}
+function asCsv() {
+  const as = asState(), r = asCalc(as), q = x => `"${String(x).replace(/"/g, '""')}"`, rows = [['Vorixs economic assessment', as.customer || '', AS_PROFILES[as.profile].label, asScenarioLabel(as.scenario) + ' case', r.y + ' years']];
+  rows.push([]); rows.push(['Year', 'Category', 'Conventional', 'With Vorixs (residual)', 'Avoided']);
+  r.years.forEach(y => r.cats.forEach((c, j) => rows.push([y.yr, AS_SECTIONS[j].title, Math.round(y.conv[j]), Math.round(y.resid[j]), Math.round(y.avoided[j])])));
+  rows.push([]); rows.push(['Year', 'Conventional total', 'Delay path total', 'With Vorixs total (incl. licence and implementation)', 'Licence', 'Implementation']);
+  r.years.forEach(y => rows.push([y.yr, Math.round(y.convT), Math.round(y.delayT), Math.round(y.vxT), Math.round(y.fee), Math.round(y.impl)]));
+  rows.push([]); [['Gross potential avoidance', r.avoided], ['Licensing', -r.lic], ['Implementation', -r.impl], ['Net potential savings', r.net], ['Cost of delay', r.delayCost], ['Risk-adjusted breach benefit a year (separate)', r.risk]].forEach(x => rows.push([x[0], Math.round(x[1])]));
+  rows.push([]); rows.push(['Assumption', 'Value', 'Source', 'Note']);
+  AS_SECTIONS.filter(s => !s.only || s.only === as.profile).forEach(s => s.fields.forEach(f => rows.push([s.title + ': ' + f[1], as.v[f[0]], as.src[f[0]] === 'client' ? SRC.client : SRC[f[6]], f[7] || ''])));
+  return rows.map(x => x.map(q).join(',')).join('\n');
+}
+
 
 /* ---------- Render ---------- */
 function renderMain() {
-  if (S.ui !== 'quick' && !detailOk()) { S.ui = 'quick'; S.view = 'quick'; }
-  document.body.classList.toggle('qp', S.ui === 'quick');
+  if (S.ui !== 'assess' && !detailOk()) { S.ui = 'assess'; S.view = 'assess'; }
+  document.body.classList.toggle('qp', S.ui === 'quick' || S.ui === 'assess'); document.body.classList.toggle('as', S.ui === 'assess');
   R = calc();
   if (!views().some(([k]) => k === S.view)) S.view = views()[0][0];
   const v = VT()[S.view];
   const left = v.left ? v.left() : null;
-  $('main').innerHTML = (left ? `<div class="work"><div id="L">${left}</div><div id="RR">${porNote() + v.right()}</div></div>` : `<div id="RR">${porNote() + v.right()}</div>`) + (v.below ? v.below() : '');
+  const pn = v.noPor ? '' : porNote();
+  $('main').innerHTML = (v.top ? v.top() : '') + (left ? `<div class="work"><div id="L">${left}</div><div id="RR">${pn + v.right()}</div></div>` : `<div id="RR">${pn + v.right()}</div>`) + (v.below ? v.below() : '');
   renderCtx(); renderSum(); v.draw && v.draw(); persist();
 }
 const VT = () => S.mode === 'infra' || S.mode === 'channel' ? Object.assign({}, VIEWS, MV[S.mode]) : VIEWS;
 function refresh() {
   R = calc(); const v = VT()[S.view];
-  const rr = $('RR'); if (rr) { const y = window.scrollY; rr.innerHTML = porNote() + v.right(); v.draw && v.draw(); window.scrollTo(0, y); }
+  const rr = $('RR'); if (rr) { const y = window.scrollY, st = rr.scrollTop; rr.innerHTML = (v.noPor ? '' : porNote()) + v.right(); rr.scrollTop = st; v.draw && v.draw(); window.scrollTo(0, y); }
   renderSum(); renderCtxLite(); persist();
 }
 function renderCtxLite() { const b = document.querySelector('#ctx .who b'); if (b) b.textContent = scenarioName(); }
@@ -1738,7 +2085,10 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v;
   if (a === 'view') { S.view = v; renderMain(); window.scrollTo(0, 0); return; }
-  if (a === 'ui') { const ui = ['quick', 'simple', 'full'].includes(v) ? v : 'quick'; if (ui !== 'quick' && !detailOk()) return; S.ui = ui; S.view = ui === 'quick' ? 'quick' : ui === 'simple' ? 'simple' : 'overview'; audit('View', { quick: 'Quick price', simple: 'Simple', full: 'Full analysis' }[ui]); renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'ui') { const ui = ['assess', 'quick', 'simple', 'full'].includes(v) ? v : 'assess'; if (ui !== 'assess' && !detailOk()) return; if (S.ui === 'assess' && ui !== 'assess') asToModel(); S.ui = ui; S.view = ui === 'full' ? 'overview' : ui; audit('View', { assess: 'Economic assessment', quick: 'Quick price', simple: 'Simple', full: 'Full analysis' }[ui]); renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'as-doc') { await download('Vorixs-assessment-' + analysisId() + '.html', asDoc()); audit('Assessment downloaded', asState().customer || AS_PROFILES[asState().profile].label); await autoKeep('Assessment downloaded'); return; }
+  if (a === 'as-csv') { await download('Vorixs-assessment-model-' + analysisId() + '.csv', asCsv(), 'text/csv'); await autoKeep('Assessment model downloaded'); return; }
+  if (a === 'as-print') { window.print(); return; }
   if (a === 'quick-prof') { setAudience(v); audit('Client profile', AUD[v].name); renderMain(); return; }
   if (a === 'quick-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', quickOnePager()); await autoKeep('One-pager downloaded'); return; }
   if (a === 'aud') { setAudience(v); audit('Audience', AUD[v].name); renderMain(); window.scrollTo(0, 0); return; }
@@ -1927,7 +2277,7 @@ function start(saved) {
   if (st && st.ent) { if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-msp'); if (!st.aud) st.aud = MODE_AUD[st.mode] || 'enterprise'; withScope(st.ent); if (st.pf && st.pf.hybrid === undefined) { st.pf.hybrid = true; st.pf.stepUpYear = 2; } if (st.pf && st.pf.cohorts) st.pf.cohorts.forEach(c => { if (c.entryFee === undefined) pfEntry(c); }); }
   if (sane(st)) S = Object.assign(S, st);
   S.v = STATE_V;
-  S.ui = 'quick'; S.view = 'quick';   // every visit starts on Quick price
+  S.ui = 'assess'; S.view = 'assess';   // every visit starts on the economic assessment
   if (!S.cfg || !S.cfg.tiers) S.cfg = clone(CFG0); if (!S.deal) S.deal = newDeal(S.ent.archetype, S.cfg); if (!S.deal.refTier) Object.assign(S.deal, { refTier: S.cfg.archetypeTier[S.ent.archetype] || 'enterprise', refCapture: S.cfg.defaultCapture });
   safeRender();
   connect();

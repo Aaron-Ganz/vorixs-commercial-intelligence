@@ -4,7 +4,11 @@ Economic impact and pricing calculator for Vorixs: quantifies what Vorixs saves,
 
 **Status:** P0 preview (hosted on Claude, demo data only). Production target: Next.js + TypeScript + Supabase + Vercel, per the spec.
 
-## Quick price (landing page)
+## Economic assessment (landing page)
+
+Every visit opens on **the cost of doing nothing**: client, profile (enterprise, AI platform, critical infrastructure, private equity, commercial partner), horizon (1, 3 or 5 years) and scenario at the top; expandable cost sections with sliders on the left (post-quantum migration, AI agent security, cryptographic infrastructure, compute, engineering, breach exposure, investment); results that stay in view on the right (conventional spend, net savings, cumulative cost with a delay path, savings by expense, investment and net benefit). **Download assessment** gives a five-part executive document; **Download model** gives the CSV. Everything else is behind **See the detail**.
+
+## Quick price
 
 Every visit opens on **Quick price**: pick the client profile (growth company, enterprise, PE-backed company, PE firm, data center, partner), answer one or two questions, and read three numbers; **Send one-pager** downloads a single page. Answers feed the same model as the detail views. **See the detail** opens the Simple view and Full analysis (deal desk always; public site only from a private `#detail` link).
 

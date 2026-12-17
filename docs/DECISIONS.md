@@ -112,6 +112,17 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 48 | Detail on the public site | Hidden from the public landing page; opened only from a private link (`#detail`) or the deal desk's Customer view. This hides, it does not secure; the public build holds no internal data. Real sign-in with approval is phase B (Supabase). |
 | 49 | Prices on Quick price | Same rule as decision 31: the public site shows a Vorixs price only for the sample deals; otherwise "Ask us for pricing". |
 
+## Decided: 16 Dec 2026 (revised brief: economic assessment)
+
+| # | Decision | Choice |
+|---|---|---|
+| 50 | Landing page | Sara's economic assessment, rebuilt in the Vorixs look, replaces Quick price as the landing page in both builds. Quick price, Simple view and Full analysis sit behind See the detail (public site: private `#detail` link only). Quick price version archived on `archive/v2-quick-price`. |
+| 51 | Assessment math | Same formulas as Sara's prototype (checked to the dollar with identical inputs), with three changes from our model: migration = IT budget × BCG 2.5–5% (2.5 / 3.75 / 5 by case) spread over several years, not booked in one year; the delay path defers the migration by whole years at a compounding increase per year (10% default; BCG's doubling by 2035 is about 8% a year); payback assumes licence and implementation are paid up front each year. |
+| 52 | Defaults | Seeded from our templates (Enterprise = large enterprise, AI platform, critical infrastructure, PE = enterprise software per company × 20, partner = MSP) and verified list prices (AWS KMS $1 a key a month; Entra Workload ID $3 and Aembit $20 an identity a month, with $8 as the illustrative default per the brief). Scenario values follow our case library. |
+| 53 | Licensing in the assessment | New framework per the brief: Continuation $50K, Enterprise from $150K, Universal and Commercial & Strategic custom. Custom tiers default to a $150K placeholder in both builds; the $250K Universal reference appears in the deal desk only. **This shows a starting price on the public site, which changes decision 31: confirm.** |
+| 54 | Separation | Breach exposure (probability × cost × risk reduction) and partner contribution are shown separately and never added to savings. Every saving is tagged with its Vorixs capability and "pending technical validation". |
+| 55 | Hand-off | See the detail carries the client name, profile, agents, migration, compute and staffing into the detailed model. |
+
 **Illustrative until Vorixs confirms (flagged for Aaron):** migration cost per TB (derived from the template migration budget ÷ template TB), latency factors (batch 0.75, interactive 1.0, real-time 1.5), security-level factors (standard 1.0, high 1.3, regulated 1.7), template data volumes by company type, and the 10% a year cost of delaying migration. The PE headline cites one breach at $10.22M (IBM 2025, US average) as context only, not in totals; per-company migration uses the library templates ($150K–$10M by company type), not the $10–50M figure from the PE conversation, pending Aaron's decision.
 
 ## Flagged benchmarks (16 Dec 2026)

@@ -132,7 +132,8 @@ const caseOf = () => S.mode === 'enterprise' ? S.ent.caseId : S.mode === 'pe' ? 
 
 /* ---------- Shell ---------- */
 function views() {
-  if (S.ui === 'quick') return [['quick', 'Quick price']];   // landing page (decided 16 Dec)
+  if (S.ui === 'assess') return [['assess', 'Economic assessment']];   // landing page (revised brief, 16 Dec)
+  if (S.ui === 'quick') return [['quick', 'Quick price']];
   if (S.ui === 'simple') return [['simple', 'Cost of waiting']];   // Simple view (decided 16 Dec); Full analysis keeps every page
   const v = S.mode === 'enterprise'
     ? (audOf() === 'smb' ? [['overview', 'Overview'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']] : null) || [['overview', 'Overview'], ['discovery', 'Discovery'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['dist', 'Distribution'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
@@ -147,7 +148,7 @@ function renderCtx() {
   const sub = S.mode === 'enterprise' ? [S.ent.customer.industry, A.name].filter(Boolean).join(' · ') : S.mode === 'pe' ? 'Private equity portfolio · ' + int(R.totals.companies) + ' participating companies' : S.mode === 'infra' ? [S.inf.customer.industry, A.name].filter(Boolean).join(' · ') : [PTYPE.find(x => x[0] === S.ch.c.partnerType)?.[1], A.name].filter(Boolean).join(' · ');
   $('ctx').innerHTML = `<div class="who"><b>${esc(who)}</b><span>${esc(sub)}</span></div>
   <div class="acts">/*@internal*/<button class="btn" data-act="save">Save</button><button class="btn" data-act="open">Scenarios</button><button class="btn" data-act="dup">Duplicate</button>/*@/internal*/<button class="btn" data-act="reset">Reset</button><button class="btn pri" data-act="present">Present</button>${INTERNAL ? '<button class="btn" data-act="preview" title="See exactly what the customer sees">Customer view</button><span class="badge int">Internal</span>' : '<button class="badge cus" data-act="about" title="What this analysis is and how to use it">Customer view · About</button>'}</div>
-  <div class="segs"><div class="seg ui" role="group" aria-label="View"><button data-act="ui" data-v="quick" aria-pressed="${S.ui === 'quick'}">Quick price</button><button data-act="ui" data-v="simple" aria-pressed="${S.ui === 'simple'}">Simple</button><button data-act="ui" data-v="full" aria-pressed="${S.ui === 'full'}">Full analysis</button></div><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
+  <div class="segs"><div class="seg ui" role="group" aria-label="View"><button data-act="ui" data-v="assess" aria-pressed="${S.ui === 'assess'}">Assessment</button><button data-act="ui" data-v="quick" aria-pressed="${S.ui === 'quick'}">Quick price</button><button data-act="ui" data-v="simple" aria-pressed="${S.ui === 'simple'}">Simple</button><button data-act="ui" data-v="full" aria-pressed="${S.ui === 'full'}">Full analysis</button></div><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="Scenario case">${CASES.map(([k, l]) => `<button data-act="case" data-v="${k}" aria-pressed="${caseOf() === k}">${l}</button>`).join('')}</div></div>`;
   $('nav').innerHTML = views().map(([k, l]) => `<button data-act="view" data-v="${k}"${S.view === k ? ' aria-current="page"' : ''}>${esc(l)}</button>`).join('');
 }
@@ -724,22 +725,24 @@ async function resolveNames() {
 /*@include ui/preview.js*/
 /*@include ui/simple.js*/
 /*@include ui/quick.js*/
+/*@include ui/assess.js*/
 
 /* ---------- Render ---------- */
 function renderMain() {
-  if (S.ui !== 'quick' && !detailOk()) { S.ui = 'quick'; S.view = 'quick'; }
-  document.body.classList.toggle('qp', S.ui === 'quick');
+  if (S.ui !== 'assess' && !detailOk()) { S.ui = 'assess'; S.view = 'assess'; }
+  document.body.classList.toggle('qp', S.ui === 'quick' || S.ui === 'assess'); document.body.classList.toggle('as', S.ui === 'assess');
   R = calc();
   if (!views().some(([k]) => k === S.view)) S.view = views()[0][0];
   const v = VT()[S.view];
   const left = v.left ? v.left() : null;
-  $('main').innerHTML = (left ? `<div class="work"><div id="L">${left}</div><div id="RR">${porNote() + v.right()}</div></div>` : `<div id="RR">${porNote() + v.right()}</div>`) + (v.below ? v.below() : '');
+  const pn = v.noPor ? '' : porNote();
+  $('main').innerHTML = (v.top ? v.top() : '') + (left ? `<div class="work"><div id="L">${left}</div><div id="RR">${pn + v.right()}</div></div>` : `<div id="RR">${pn + v.right()}</div>`) + (v.below ? v.below() : '');
   renderCtx(); renderSum(); v.draw && v.draw(); persist();
 }
 const VT = () => S.mode === 'infra' || S.mode === 'channel' ? Object.assign({}, VIEWS, MV[S.mode]) : VIEWS;
 function refresh() {
   R = calc(); const v = VT()[S.view];
-  const rr = $('RR'); if (rr) { const y = window.scrollY; rr.innerHTML = porNote() + v.right(); v.draw && v.draw(); window.scrollTo(0, y); }
+  const rr = $('RR'); if (rr) { const y = window.scrollY, st = rr.scrollTop; rr.innerHTML = (v.noPor ? '' : porNote()) + v.right(); rr.scrollTop = st; v.draw && v.draw(); window.scrollTo(0, y); }
   renderSum(); renderCtxLite(); persist();
 }
 function renderCtxLite() { const b = document.querySelector('#ctx .who b'); if (b) b.textContent = scenarioName(); }
@@ -882,7 +885,10 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v;
   if (a === 'view') { S.view = v; renderMain(); window.scrollTo(0, 0); return; }
-  if (a === 'ui') { const ui = ['quick', 'simple', 'full'].includes(v) ? v : 'quick'; if (ui !== 'quick' && !detailOk()) return; S.ui = ui; S.view = ui === 'quick' ? 'quick' : ui === 'simple' ? 'simple' : 'overview'; audit('View', { quick: 'Quick price', simple: 'Simple', full: 'Full analysis' }[ui]); renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'ui') { const ui = ['assess', 'quick', 'simple', 'full'].includes(v) ? v : 'assess'; if (ui !== 'assess' && !detailOk()) return; if (S.ui === 'assess' && ui !== 'assess') asToModel(); S.ui = ui; S.view = ui === 'full' ? 'overview' : ui; audit('View', { assess: 'Economic assessment', quick: 'Quick price', simple: 'Simple', full: 'Full analysis' }[ui]); renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'as-doc') { await download('Vorixs-assessment-' + analysisId() + '.html', asDoc()); audit('Assessment downloaded', asState().customer || AS_PROFILES[asState().profile].label); /*@internal*/await autoKeep('Assessment downloaded');/*@/internal*/ return; }
+  if (a === 'as-csv') { await download('Vorixs-assessment-model-' + analysisId() + '.csv', asCsv(), 'text/csv'); /*@internal*/await autoKeep('Assessment model downloaded');/*@/internal*/ return; }
+  if (a === 'as-print') { window.print(); return; }
   if (a === 'quick-prof') { setAudience(v); audit('Client profile', AUD[v].name); renderMain(); return; }
   if (a === 'quick-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', quickOnePager()); /*@internal*/await autoKeep('One-pager downloaded');/*@/internal*/ return; }
   if (a === 'aud') { setAudience(v); audit('Audience', AUD[v].name); renderMain(); window.scrollTo(0, 0); return; }
@@ -1071,7 +1077,7 @@ function start(saved) {
   if (st && st.ent) { if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-msp'); if (!st.aud) st.aud = MODE_AUD[st.mode] || 'enterprise'; withScope(st.ent); if (st.pf && st.pf.hybrid === undefined) { st.pf.hybrid = true; st.pf.stepUpYear = 2; } if (st.pf && st.pf.cohorts) st.pf.cohorts.forEach(c => { if (c.entryFee === undefined) pfEntry(c); }); }
   if (sane(st)) S = Object.assign(S, st);
   S.v = STATE_V;
-  S.ui = 'quick'; S.view = 'quick';   // every visit starts on Quick price
+  S.ui = 'assess'; S.view = 'assess';   // every visit starts on the economic assessment
   /*@internal*/if (!S.cfg || !S.cfg.tiers) S.cfg = clone(CFG0); if (!S.deal) S.deal = newDeal(S.ent.archetype, S.cfg); if (!S.deal.refTier) Object.assign(S.deal, { refTier: S.cfg.archetypeTier[S.ent.archetype] || 'enterprise', refCapture: S.cfg.defaultCapture });/*@/internal*/
   safeRender();
   connect();
