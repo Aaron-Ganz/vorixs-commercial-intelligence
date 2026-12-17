@@ -1315,20 +1315,15 @@ VIEWS.quick = {
 };
 
 function quickOnePager() {
-  const q = quickLines(), m = propMeta(), who = scenarioName(), date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vorixs · ${esc(who)}</title>
-<style>body{margin:0;background:#F5F6FA;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#101B30}
-.pg{max-width:720px;margin:0 auto;background:#fff;min-height:100vh}.top{background:#2338B5;color:#fff;padding:22px 36px;display:flex;justify-content:space-between;align-items:center}
-.top b{letter-spacing:.32em;font-size:18px}.top span{font-size:13px;opacity:.85}.in{padding:34px 36px 28px}.k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#2338B5;font-weight:600;margin:0 0 8px}
-h1{font:600 30px/1.15 Georgia,serif;margin:0 0 26px}.r{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:16px 0;border-bottom:1px solid #DCE4EF;font-size:17px}
-.r b{font-size:30px;font-weight:600;white-space:nowrap}.r.pos,.r.pos b{color:#2338B5}.n{background:#FFF6E0;color:#6B4A00;padding:12px 14px;font-size:15px;margin:22px 0 0}
-.d{color:#853447;font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 14px}.f{padding:18px 36px;border-top:1px solid #DCE4EF;font-size:12px;color:#586378;line-height:1.5}
-@media print{body{background:#fff}.pg{min-height:0}}@media(max-width:520px){.top,.in,.f{padding-left:20px;padding-right:20px}.r b{font-size:24px}}</style></head>
-<body><main class="pg"><div class="top"><b>VORIXS</b><span>${esc(date)}</span></div><div class="in">
-${isDraft() ? '<p class="d">Draft · pricing pending internal approval</p>' : ''}<p class="k">The cost of waiting · ${esc(AUD[audOf()].name)}</p><h1>${esc(who)}</h1>
-${q.lines.map(([l, v, c]) => `<div class="r${c ? ' ' + c : ''}"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('')}
-${q.note ? `<p class="n">${esc(q.note)}</p>` : ''}</div>
-<div class="f">${m.contact ? 'Your Vorixs contact: ' + esc(m.contact) + '<br>' : ''}Modeled economics from Vorixs templates over ${simpleN()} years; illustrative until confirmed with your own figures. One breach: ${esc(IBM_US().label || 'IBM Cost of a Data Breach 2025, US average')}. Analysis ${esc(analysisId())}.</div></main></body></html>`;
+  const q = quickLines(), m = propMeta(), who = scenarioName(), N = simpleN(), [a, , c] = q.lines;
+  const body = sheetBand('The cost of waiting', who, `${AUD[audOf()].name} · ${N}-year view${isDraft() ? ' · Draft, pricing pending internal approval' : ''}`, [[a[0], a[1], 'What waiting costs on the current path'], [c[0], c[1], q.lines[1][0] + ': ' + q.lines[1][1]]]) +
+    `<div class="grid" style="grid-template-columns:1fr"><div><h2>At a glance</h2><table><tbody>${q.lines.map(([l, v, k]) => `<tr${k ? ' class="n"' : ''}><td>${esc(l)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div></div>
+${q.note ? `<p class="sep">${esc(q.note)}</p>` : ''}
+<div class="grid"><div><h2>Why act now</h2><div class="thr"><div><b>Quantum decryption</b><span>Migration runs 2.5–5% of a year’s IT spend (BCG), with critical systems due by 2030.</span></div>
+<div><b>Rogue AI agents</b><span>Identity and authorization are priced per agent, so costs climb with every agent added.</span></div></div></div>
+<div><h2>&nbsp;</h2><div class="thr"><div><b>Data breaches</b><span>One breach averages ${esc(money(IBM_US().value))} (IBM 2025, US average).</span></div><div><b>Every year counts</b><span>Each year of waiting adds to the migration and to the agents that need protecting.</span></div></div></div></div>
+${sheetVal()}${sheetFoot(m, 'Vorixs templates over ' + N + ' years; BCG (Oct 2025; Dec 2026); IBM Cost of a Data Breach 2025')}`;
+  return sheetDoc('Vorixs · ' + who, body);
 }
 
 const AS_PROFILES = {
@@ -1541,7 +1536,7 @@ function asResults() {
       <tr><td>Net savings after 1 · 3 · 5 years</td><td>${esc([r.cum1, r.cum3, r.cum5].map(asMoney).join(' · '))}</td></tr></tbody></table>
     <p class="as-sepn"><b>Breach exposure, kept separate:</b> ${esc(money(r.risk))} a year of risk-adjusted benefit (${as.v.prob}% chance × ${esc(money(as.v.loss))} × ${as.v.riskred}% risk reduction${r.m > 1 ? ` × ${int(r.m)} companies` : ''}). Not included in savings.</p>
     ${as.profile === 'partner' ? `<p class="as-sepn"><b>Partner revenue, kept separate:</b> ${esc(money(r.partner))} a year of contribution from embedded protection. Not included in savings.</p>` : ''}
-    <div class="as-acts"><button class="btn pri" data-act="as-doc">Download assessment</button><button class="btn" data-act="as-csv">Download model</button><button class="btn" data-act="as-print">Print / PDF</button>${detailOk() ? '<button class="btn" data-act="ui" data-v="simple">See the detail</button>' : ''}</div>
+    <div class="as-acts"><button class="btn pri" data-act="as-one">Download one-pager</button><button class="btn" data-act="as-doc">Full assessment</button><button class="btn" data-act="as-csv">Model (CSV)</button><button class="btn" data-act="as-print">Print / PDF</button>${detailOk() ? '<button class="btn" data-act="ui" data-v="simple">See the detail</button>' : ''}</div>
     <p class="as-warn">Avoidable shares, growth and the delay premium are scenario assumptions, not verified Vorixs outcomes. No product retirement is technically approved; each saving is pending technical validation. Breach exposure and partner revenue are excluded from savings. Costs are kept in separate categories so nothing is counted twice.</p>
   </section>`;
 }
@@ -1665,6 +1660,88 @@ function asCsv() {
   rows.push([]); rows.push(['Assumption', 'Value', 'Source', 'Note']);
   AS_SECTIONS.filter(s => !s.only || s.only === as.profile).forEach(s => s.fields.forEach(f => rows.push([s.title + ': ' + f[1], as.v[f[0]], as.src[f[0]] === 'client' ? SRC.client : SRC[f[6]], f[7] || ''])));
   return rows.map(x => x.map(q).join(',')).join('\n');
+}
+
+function sheetCss() {
+  return `@page{size:letter;margin:0}*{box-sizing:border-box}
+body{margin:0;background:#E7EBF3;color:#101B30;font:12px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{width:8.5in;height:11in;margin:28px auto;background:#fff;box-shadow:0 18px 50px rgba(23,28,89,.18);display:flex;flex-direction:column;overflow:hidden}
+.band{position:relative;background:linear-gradient(115deg,#2943C4 0%,#202E94 52%,#171C59 100%);color:#fff;padding:24px 44px 20px}
+.band:before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:30px 30px;pointer-events:none}
+.band>*{position:relative}.top{display:flex;justify-content:space-between;align-items:baseline}.brand{font-weight:700;font-size:15px;letter-spacing:.42em}
+.kick{font-size:9.5px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#B8CEF5}
+h1{font:400 33px/1.08 Georgia,"Times New Roman",serif;margin:12px 0 5px;letter-spacing:-.01em}.meta{font-size:11.5px;color:#DCE5FF}
+.hero{display:grid;grid-template-columns:1fr 1fr;margin-top:14px;border-top:1px solid rgba(255,255,255,.2);padding-top:14px}
+.hero>div+div{border-left:1px solid rgba(255,255,255,.2);padding-left:26px}.hero small{display:block;font-size:9.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#B8CEF5}
+.hero b{display:block;font:400 46px/1 Georgia,"Times New Roman",serif;margin:9px 0 6px;font-variant-numeric:tabular-nums}.hero span{font-size:11px;color:#DCE5FF}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid #DCE4EF;background:#F7F9FD;padding:0 26px}.kpis>div{padding:12px 18px 11px}.kpis>div+div{border-left:1px solid #DCE4EF}
+.kpis small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#5E6B85}.kpis b{display:block;font-size:19px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:1.08fr 1fr;gap:28px;padding:14px 44px 0}h2{font:400 16.5px/1.2 Georgia,"Times New Roman",serif;margin:0 0 8px;color:#101B30}
+.leg{display:flex;gap:14px;font-size:9.5px;color:#5E6B85;margin:0 0 2px}.leg i{display:inline-block;width:14px;height:2.5px;margin-right:5px;vertical-align:middle}.leg i.d{background:repeating-linear-gradient(90deg,#853447 0 5px,transparent 5px 8px)}
+.cap{font-size:9.5px;color:#5E6B85;margin:4px 0 0}
+.bar{margin:0 0 7px}.bl{display:flex;justify-content:space-between;gap:8px;font-size:11px}.bl b{font-variant-numeric:tabular-nums;color:#2943C4}.bl span{white-space:nowrap}
+.tr{height:7px;background:#E3E8F1;margin-top:4px;position:relative}.tr i{position:absolute;left:0;top:0;bottom:0;background:#2943C4}.st{font-size:8.5px;color:#7A869C;margin-top:3px}
+.thr{display:grid;gap:6px}.thr>div{border-left:2px solid #2943C4;padding:1px 0 1px 10px}.thr b{display:block;font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#2943C4}.thr span{font-size:10.5px;color:#3C4A63}
+table{width:100%;border-collapse:collapse;font-size:11px}td{padding:6px 0;border-bottom:1px solid #E3E8F1;font-variant-numeric:tabular-nums}td+td{text-align:right}tr.n td{font-weight:700;color:#2943C4;font-size:12.5px;border-bottom:2px solid #2943C4}
+.sep{margin:12px 44px 0;background:#F7F0F0;color:#853447;padding:9px 12px;font-size:10px;line-height:1.45}
+.val{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:12px 44px 0;padding-top:10px;border-top:1px solid #DCE4EF}.val b{display:block;font:400 22px/1 Georgia,serif;color:#B8CEF5}.val h3{font-size:9.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#2943C4;margin:6px 0 3px}.val span{font-size:10.5px;color:#3C4A63}
+.foot{margin-top:auto;padding:12px 44px 16px;border-top:1px solid #DCE4EF;font-size:8.5px;line-height:1.5;color:#5E6B85;display:flex;justify-content:space-between;gap:20px}.foot b{color:#101B30}
+.noprint{position:fixed;top:14px;right:16px;background:#2943C4;color:#fff;border:0;padding:10px 16px;font:600 13px/1 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(23,28,89,.25)}
+@media print{body{background:#fff}.sheet{margin:0;box-shadow:none}.noprint{display:none}}
+@media screen and (max-width:860px){.sheet{width:auto;height:auto;margin:0}.top{flex-direction:column;gap:6px}.val{grid-template-columns:1fr;margin-left:20px;margin-right:20px}.kpis{padding:0}.band,.grid,.foot{padding-left:20px;padding-right:20px}.sep{margin-left:20px;margin-right:20px}.grid{grid-template-columns:1fr;gap:20px}
+.hero{grid-template-columns:1fr}.hero>div+div{border-left:0;padding-left:0;margin-top:14px}.hero b{font-size:38px}.kpis{grid-template-columns:1fr 1fr}.kpis>div:nth-child(3){border-left:0}.kpis>div:nth-child(n+3){border-top:1px solid #DCE4EF}.foot{flex-direction:column}.noprint{position:static;margin:12px 20px;width:calc(100% - 40px)}}`;
+}
+function sheetBand(kick, who, meta, hero) {
+  const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  return `<div class="band"><div class="top"><span class="brand">VORIXS</span><span class="kick">${esc(kick)} · ${esc(date)}</span></div><h1>${esc(who)}</h1><div class="meta">${esc(meta)}</div>
+<div class="hero">${hero.map(([l, v, s]) => `<div><small>${esc(l)}</small><b>${esc(v)}</b><span>${esc(s || '')}</span></div>`).join('')}</div></div>`;
+}
+function sheetDoc(title, body) {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${sheetCss()}</style></head>
+<body><button class="noprint" onclick="window.print()">Print or save as PDF</button><main class="sheet">${body}</main></body></html>`;
+}
+function asSheetChart(r) {
+  const pts = k => [0].concat(r.years.map((_, i) => r.years.slice(0, i + 1).reduce((a, x) => a + x[k], 0)));
+  const p = pts('convT'), d = pts('delayT'), w = pts('vxT'), n = r.y, max = Math.max(1, ...p, ...d, ...w) * 1.06;
+  const W = 400, H = 200, x0 = 46, x1 = W - 76, X = i => x0 + i * (x1 - x0) / n, Yp = x => (H - 22) - x / max * (H - 34);
+  let g = `<polygon points="${p.map((x, i) => X(i) + ',' + Yp(x)).join(' ')} ${w.map((x, i) => X(i) + ',' + Yp(x)).reverse().join(' ')}" fill="#2943C4" fill-opacity=".08"/>`;
+  for (let i = 0; i <= 3; i++) { const val = max / 1.06 * i / 3; g += `<line x1="${x0}" x2="${x1}" y1="${Yp(val)}" y2="${Yp(val)}" stroke="#E3E8F1"/><text x="${x0 - 6}" y="${Yp(val) + 3}" text-anchor="end" font-size="8.5" fill="#7A869C">${esc(money(val))}</text>`; }
+  for (let i = 0; i <= n; i++) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#7A869C">${i ? 'Year ' + i : 'Today'}</text>`;
+  const ends = [[p, '#8795AE', 'Conventional'], [d, '#853447', 'Delay'], [w, '#2943C4', 'With Vorixs']].map(([a, c, l]) => ({ a, c, l, y: Yp(a[n]) }));
+  ends.forEach(e => { g += `<polyline points="${e.a.map((x, i) => X(i) + ',' + Yp(x)).join(' ')}" fill="none" stroke="${e.c}" stroke-width="2.4" stroke-linejoin="round"${e.l === 'Delay' ? ' stroke-dasharray="6 4"' : ''}/><circle cx="${X(n)}" cy="${e.y}" r="3.2" fill="${e.c}"/>`; });
+  const lab = ends.slice().sort((a, b) => a.y - b.y); for (let i = 1; i < lab.length; i++) if (lab[i].y - lab[i - 1].y < 12) lab[i].y = lab[i - 1].y + 12;
+  lab.forEach(e => { g += `<text x="${X(n) + 8}" y="${e.y + 3.5}" font-size="10" font-weight="700" fill="${e.c}">${esc(money(e.a[n]))}</text>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Cumulative spend over ${n} years">${g}</svg>`;
+}
+function asOnePager() {
+  const as = asState(), r = asCalc(as), P = AS_PROFILES[as.profile], N = r.y, pe = as.profile === 'pe', m = propMeta();
+  const who = as.customer || 'Illustrative ' + P.label.toLowerCase(), cats = AS_SECTIONS.filter(s => s.status);
+  const meta = `${P.label}${pe ? ` · ${int(r.m)} portfolio companies` : ''} · ${N}-year view · ${asScenarioLabel(as.scenario)} case`;
+  const kp = [['Return on investment', r.roi === null ? '—' : `${Math.round(r.roi * 100)}%`], ['Payback', r.payback === null ? `Beyond ${N} yr` : `${r.payback} months`],
+    [`Cost of waiting ${r.delayed} yr${r.delayed === 1 ? '' : 's'}`, asMoney(r.delayCost)], pe ? ['Recurring EBITDA gain', asMoney(r.ebitda) + '/yr'] : ['Recurring spend avoided', asMoney(r.recurring) + '/yr']];
+  const bars = cats.map((s, j) => { const c = r.catConv[j], a = r.catAvoid[j]; return `<div class="bar"><div class="bl"><span>${esc(s.title)}</span><span><b>${esc(money(a))}</b> of ${esc(money(c))}</span></div><div class="tr"><i style="width:${c ? (100 * a / Math.max(1, ...r.catConv)).toFixed(1) : 0}%"></i><i style="width:${(100 * c / Math.max(1, ...r.catConv)).toFixed(1)}%;background:transparent;border:1px solid #B8CEF5"></i></div><div class="st">${esc(s.status)} · pending technical validation</div></div>`; }).join('');
+  const body = sheetBand('Economic impact assessment', who, meta, [[`Projected conventional spend · ${N} yr${N > 1 ? 's' : ''}`, money(r.gross), 'What securing the estate costs on the current path'], ['Potential net savings with Vorixs', asMoney(r.net), `${(r.pct * 100).toFixed(1).replace('-', '−')}% of modeled spend, after licensing and implementation`]]) +
+    `<div class="kpis">${kp.map(([l, v]) => `<div><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join('')}</div>
+<div class="grid"><div><h2>The widening cost of security</h2><div class="leg"><span><i style="background:#8795AE"></i>Conventional</span><span><i class="d"></i>Delay</span><span><i style="background:#2943C4"></i>With Vorixs</span></div>${asSheetChart(r)}
+<p class="cap">Cumulative spend. Shaded: the gap Vorixs could close. Waiting ${r.delayed} year${r.delayed === 1 ? '' : 's'} adds about ${esc(money(r.delayCost))} to the migration.</p></div>
+<div><h2>Where the savings come from</h2>${bars}</div></div>
+<div class="grid"><div><h2>Why act now</h2><div class="thr"><div><b>Quantum decryption</b><span>Migration runs 2.5–5% of a year’s IT spend (BCG), with critical systems due by 2030.</span></div>
+<div><b>Rogue AI agents</b><span>Identity and authorization are priced per agent, so costs climb with every agent added.</span></div>
+<div><b>Data breaches</b><span>One breach averages ${esc(money(as.v.loss))} (${esc(((L.breachRefs.find(b => b.id === as.lossRef) || {}).label || 'client estimate').replace('IBM Cost of a Data Breach 2025: ', 'IBM 2025, '))}).</span></div></div></div>
+<div><h2>Investment and net benefit</h2><table><tbody><tr><td>Gross potential avoidance</td><td>${esc(money(r.avoided))}</td></tr><tr><td>Vorixs licensing, ${N} yr${N > 1 ? 's' : ''} (${esc(AS_TIERS[as.tier][0])})</td><td>${esc(asMoney(-r.lic))}</td></tr>
+<tr><td>Implementation</td><td>${esc(asMoney(-r.impl))}</td></tr><tr class="n"><td>Net potential savings</td><td>${esc(asMoney(r.net))}</td></tr><tr><td>Net after 1 · 3 · 5 years</td><td>${esc([r.cum1, r.cum3, r.cum5].map(asMoney).join(' · '))}</td></tr></tbody></table></div></div>
+<p class="sep"><b>Kept separate from savings:</b> ${esc(money(r.risk))} a year of risk-adjusted breach benefit${as.profile === 'partner' ? ` and ${esc(money(r.partner))} a year of partner contribution` : ''}. Every saving above is a scenario assumption pending technical validation on the client’s systems.</p>
+${sheetVal()}${sheetFoot(m, 'BCG (Oct 2025; Dec 2026); IBM Cost of a Data Breach 2025; AWS, Microsoft and Aembit list prices (Dec 2026)')}`;
+  return sheetDoc('Vorixs · ' + who, body);
+}
+
+function sheetVal() {
+  return `<div class="val"><div><b>01</b><h3>Confirm the figures</h3><span>Replace illustrative values with the client’s own spend, agents, keys and staffing.</span></div>
+<div><b>02</b><h3>Validate the capabilities</h3><span>Test each Vorixs capability on the client’s systems; only validated savings count.</span></div>
+<div><b>03</b><h3>Agree the investment</h3><span>Priced on deployment breadth, scale, value and rights; no per-agent fees within coverage.</span></div></div>`;
+}
+function sheetFoot(m, sources) {
+  return `<div class="foot"><div><b>Indicative economics, not a quote.</b> Sources: ${esc(sources)}. Analysis ${esc(analysisId())}.</div><div style="text-align:right;white-space:nowrap">${m.contact ? 'Your Vorixs contact<br><b>' + esc(m.contact) + '</b>' : '<b style="letter-spacing:.3em">VORIXS</b>'}</div></div>`;
 }
 
 function renderMain() {
@@ -1816,6 +1893,7 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act, v = b.dataset.v;
   if (a === 'view') { S.view = v; renderMain(); window.scrollTo(0, 0); return; }
   if (a === 'ui') { const ui = ['assess', 'quick', 'simple', 'full'].includes(v) ? v : 'assess'; if (ui !== 'assess' && !detailOk()) return; if (S.ui === 'assess' && ui !== 'assess') asToModel(); S.ui = ui; S.view = ui === 'full' ? 'overview' : ui; audit('View', { assess: 'Economic assessment', quick: 'Quick price', simple: 'Simple', full: 'Full analysis' }[ui]); renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'as-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', asOnePager()); audit('One-pager downloaded', asState().customer || AS_PROFILES[asState().profile].label);  return; }
   if (a === 'as-doc') { await download('Vorixs-assessment-' + analysisId() + '.html', asDoc()); audit('Assessment downloaded', asState().customer || AS_PROFILES[asState().profile].label);  return; }
   if (a === 'as-csv') { await download('Vorixs-assessment-model-' + analysisId() + '.csv', asCsv(), 'text/csv');  return; }
   if (a === 'as-print') { window.print(); return; }

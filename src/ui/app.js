@@ -886,6 +886,7 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act, v = b.dataset.v;
   if (a === 'view') { S.view = v; renderMain(); window.scrollTo(0, 0); return; }
   if (a === 'ui') { const ui = ['assess', 'quick', 'simple', 'full'].includes(v) ? v : 'assess'; if (ui !== 'assess' && !detailOk()) return; if (S.ui === 'assess' && ui !== 'assess') asToModel(); S.ui = ui; S.view = ui === 'full' ? 'overview' : ui; audit('View', { assess: 'Economic assessment', quick: 'Quick price', simple: 'Simple', full: 'Full analysis' }[ui]); renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'as-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', asOnePager()); audit('One-pager downloaded', asState().customer || AS_PROFILES[asState().profile].label); /*@internal*/await autoKeep('One-pager downloaded');/*@/internal*/ return; }
   if (a === 'as-doc') { await download('Vorixs-assessment-' + analysisId() + '.html', asDoc()); audit('Assessment downloaded', asState().customer || AS_PROFILES[asState().profile].label); /*@internal*/await autoKeep('Assessment downloaded');/*@/internal*/ return; }
   if (a === 'as-csv') { await download('Vorixs-assessment-model-' + analysisId() + '.csv', asCsv(), 'text/csv'); /*@internal*/await autoKeep('Assessment model downloaded');/*@/internal*/ return; }
   if (a === 'as-print') { window.print(); return; }

@@ -71,18 +71,13 @@ VIEWS.quick = {
 };
 
 function quickOnePager() {
-  const q = quickLines(), m = propMeta(), who = scenarioName(), date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vorixs · ${esc(who)}</title>
-<style>body{margin:0;background:#F5F6FA;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#101B30}
-.pg{max-width:720px;margin:0 auto;background:#fff;min-height:100vh}.top{background:#2338B5;color:#fff;padding:22px 36px;display:flex;justify-content:space-between;align-items:center}
-.top b{letter-spacing:.32em;font-size:18px}.top span{font-size:13px;opacity:.85}.in{padding:34px 36px 28px}.k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#2338B5;font-weight:600;margin:0 0 8px}
-h1{font:600 30px/1.15 Georgia,serif;margin:0 0 26px}.r{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:16px 0;border-bottom:1px solid #DCE4EF;font-size:17px}
-.r b{font-size:30px;font-weight:600;white-space:nowrap}.r.pos,.r.pos b{color:#2338B5}.n{background:#FFF6E0;color:#6B4A00;padding:12px 14px;font-size:15px;margin:22px 0 0}
-.d{color:#853447;font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 14px}.f{padding:18px 36px;border-top:1px solid #DCE4EF;font-size:12px;color:#586378;line-height:1.5}
-@media print{body{background:#fff}.pg{min-height:0}}@media(max-width:520px){.top,.in,.f{padding-left:20px;padding-right:20px}.r b{font-size:24px}}</style></head>
-<body><main class="pg"><div class="top"><b>VORIXS</b><span>${esc(date)}</span></div><div class="in">
-${isDraft() ? '<p class="d">Draft · pricing pending internal approval</p>' : ''}<p class="k">The cost of waiting · ${esc(AUD[audOf()].name)}</p><h1>${esc(who)}</h1>
-${q.lines.map(([l, v, c]) => `<div class="r${c ? ' ' + c : ''}"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('')}
-${q.note ? `<p class="n">${esc(q.note)}</p>` : ''}</div>
-<div class="f">${m.contact ? 'Your Vorixs contact: ' + esc(m.contact) + '<br>' : ''}Modeled economics from Vorixs templates over ${simpleN()} years; illustrative until confirmed with your own figures. One breach: ${esc(IBM_US().label || 'IBM Cost of a Data Breach 2025, US average')}. Analysis ${esc(analysisId())}.</div></main></body></html>`;
+  const q = quickLines(), m = propMeta(), who = scenarioName(), N = simpleN(), [a, , c] = q.lines;
+  const body = sheetBand('The cost of waiting', who, `${AUD[audOf()].name} · ${N}-year view${isDraft() ? ' · Draft, pricing pending internal approval' : ''}`, [[a[0], a[1], 'What waiting costs on the current path'], [c[0], c[1], q.lines[1][0] + ': ' + q.lines[1][1]]]) +
+    `<div class="grid" style="grid-template-columns:1fr"><div><h2>At a glance</h2><table><tbody>${q.lines.map(([l, v, k]) => `<tr${k ? ' class="n"' : ''}><td>${esc(l)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div></div>
+${q.note ? `<p class="sep">${esc(q.note)}</p>` : ''}
+<div class="grid"><div><h2>Why act now</h2><div class="thr"><div><b>Quantum decryption</b><span>Migration runs 2.5–5% of a year’s IT spend (BCG), with critical systems due by 2030.</span></div>
+<div><b>Rogue AI agents</b><span>Identity and authorization are priced per agent, so costs climb with every agent added.</span></div></div></div>
+<div><h2>&nbsp;</h2><div class="thr"><div><b>Data breaches</b><span>One breach averages ${esc(money(IBM_US().value))} (IBM 2025, US average).</span></div><div><b>Every year counts</b><span>Each year of waiting adds to the migration and to the agents that need protecting.</span></div></div></div></div>
+${sheetVal()}${sheetFoot(m, 'Vorixs templates over ' + N + ' years; BCG (Oct 2025; Dec 2026); IBM Cost of a Data Breach 2025')}`;
+  return sheetDoc('Vorixs · ' + who, body);
 }
