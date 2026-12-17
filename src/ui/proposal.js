@@ -8,6 +8,13 @@ const ID_SKIP = new Set(['proposal', 'investmentUnlocked', 'showEvEarly', 'budge
 function analysisId() { const o = { m: S.mode, a: audOf(), e: S.mode === 'enterprise' ? S.ent : S.mode === 'pe' ? S.pf.cohorts : S.mode === 'infra' ? S.inf.s : S.ch.c, d: S.display }; return 'VX-' + hash36(JSON.stringify(o, (k, v) => ID_SKIP.has(k) ? undefined : v)); }
 const today = () => new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 function stamp() { return `Analysis ${analysisId()} · Assumptions library ${L.version} · ${today()}`; }
+// Proposal validity and contact (decided 16 Dec: customizable). Shown only when set: deal desk settings or the deal;
+// the customer view receives the resolved text, never the settings.
+function propMeta() {
+  /*@internal*/const days = C.num(S.cfg.proposalValidDays), d = new Date(); d.setDate(d.getDate() + days);
+  return { valid: days > 0 ? d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '', contact: String(S.deal.contact || S.cfg.proposalContact || '').trim() };/*@/internal*/
+  /*@customer*/return S.meta && typeof S.meta === 'object' ? { valid: String(S.meta.valid || ''), contact: String(S.meta.contact || '') } : { valid: '', contact: '' };/*@/customer*/
+}
 function custName() { return S.mode === 'enterprise' ? (S.ent.customer.name || 'Your organization') : S.mode === 'pe' ? (S.pf.sponsor || S.pf.label) : S.mode === 'infra' ? S.inf.customer.name : S.ch.customer.name; }
 function viewerAdjusted() { return !INTERNAL && ((S.mode === 'enterprise' && S.ent.investmentUnlocked) || (S.mode === 'pe' && S.pf.unlocked) || (S.mode === 'infra' && S.inf.unlocked) || (S.mode === 'channel' && S.ch.unlocked)); }
 
@@ -117,7 +124,7 @@ function slMethod() {
 }
 function slNext() {
   return { kick: 'Data handling and next steps', head: 'Next: agree scope and success criteria, then run the evaluation.', body: two(`<p class="lab">Next steps</p><div class="steps steps1">${['Confirm scope, success criteria and the budgeted lines', 'Run the 30-day technical evaluation', 'Executive readout with measured results', 'Agreement on the commercial terms'].map((x, i) => `<div><b>${i + 1}</b><span>${esc(x)}</span></div>`).join('')}</div>`,
-    `<p class="lab">How this analysis handles your data</p>${bullets(['Figures are calculated in your browser from the inputs shown; the calculator does not send your inputs to Vorixs.', 'Inputs are illustrative until confirmed in discovery or measured in the evaluation.', 'Pricing is indicative and subject to a definitive agreement.', `This analysis is identified as ${analysisId()} for version control.`])}`) };
+    `<p class="lab">How this analysis handles your data</p>${bullets(['Figures are calculated in your browser from the inputs shown; the calculator does not send your inputs to Vorixs.', 'Inputs are illustrative until confirmed in discovery or measured in the evaluation.', 'Pricing is indicative and subject to a definitive agreement.', `This analysis is identified as ${analysisId()} for version control.`].concat(propMeta().valid ? ['This proposal is valid until ' + propMeta().valid + '.'] : [], propMeta().contact ? ['Your Vorixs contact: ' + propMeta().contact + '.'] : []))}`) };
 }
 function deck() {
   const a = audOf(), seq = {

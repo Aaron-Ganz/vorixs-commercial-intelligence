@@ -6,6 +6,8 @@
 -- 2. Customer snapshots reject a wider set of internal keys.
 -- 3. An approval is bound to the exact deal terms it was requested on: if the terms change, pending and
 --    approved requests are superseded, and a decision on stale terms is refused.
+-- 4. Client versions (decided 16 Dec): every save of a client scenario is kept as an append-only version,
+--    with who saved it and when. Nobody, the owner included, can change or delete a version.
 -- Still open for phase B: the required approval level is computed by the app; a server-side pricing
 -- check (edge function running the same engine) would stop a requester choosing a lower level.
 
@@ -83,3 +85,44 @@ begin
    where id = p_id returning * into a;
   return a;
 end $$;
+
+-- ---------------------------------------------------------------- 4. client versions, append-only
+create table if not exists public.scenario_versions (
+  id          bigint generated always as identity primary key,
+  scenario_id uuid not null references public.scenarios (id) on delete restrict,
+  client      text check (length(client) <= 200),
+  inputs      jsonb not null,                    -- model inputs at save time; never deal terms
+  terms       jsonb,                             -- deal terms at save time (deal lead and above read this table)
+  note        text check (length(note) <= 500),
+  created_by  uuid not null default auth.uid() references auth.users (id),
+  created_at  timestamptz not null default now()
+);
+create index if not exists scenario_versions_idx on public.scenario_versions (scenario_id, created_at desc);
+alter table public.scenario_versions enable row level security;
+
+create or replace function private.version_stamp() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.created_at := now();
+  if current_user in ('authenticated', 'anon') then new.created_by := (select auth.uid()); end if;
+  return new;
+end $$;
+create or replace function private.version_immutable() returns trigger
+language plpgsql set search_path = '' as $$
+begin raise exception 'client versions are kept as saved: they cannot be changed or deleted'; end $$;
+drop trigger if exists stamp on public.scenario_versions;
+create trigger stamp before insert on public.scenario_versions for each row execute function private.version_stamp();
+drop trigger if exists inputs_guard on public.scenario_versions;
+create trigger inputs_guard before insert on public.scenario_versions for each row execute function private.inputs_guard();
+drop trigger if exists no_change on public.scenario_versions;
+create trigger no_change before update or delete on public.scenario_versions for each row execute function private.version_immutable();
+drop trigger if exists no_truncate on public.scenario_versions;
+create trigger no_truncate before truncate on public.scenario_versions for each statement execute function private.version_immutable();
+
+drop policy if exists "deal team reads versions" on public.scenario_versions;
+create policy "deal team reads versions" on public.scenario_versions for select to authenticated using ((select private.can_price()));
+drop policy if exists "deal team saves versions" on public.scenario_versions;
+create policy "deal team saves versions" on public.scenario_versions for insert to authenticated with check ((select private.can_price()));
+
+revoke all on public.scenario_versions from anon, authenticated;
+grant select, insert on public.scenario_versions to authenticated;

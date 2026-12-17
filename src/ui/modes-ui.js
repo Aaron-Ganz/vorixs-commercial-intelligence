@@ -33,7 +33,9 @@ function syncApproval(d, pp, extra) {
 function calcInfra() {
   let r = M.infra(S.inf.s);
   /*@internal*/
-  const res = () => ({ allLines: r.lines, metrics: { customerValue: r.metrics.annualValue } });
+  // The proposed price is always set on the Base case (decided 16 Dec); other cases change the value shown only
+  const baseRun = () => { if ((S.inf.s.caseId || 'base') === 'base') return r; const b = clone(S.inf); applyInfCase(b, 'base'); return M.infra(b.s); };
+  const res = () => { const rb = baseRun(); return { allLines: rb.lines, metrics: { customerValue: rb.metrics.annualValue } }; };
   let p = K.price(res(), S.deal, S.cfg);
   const inv = S.inf.s.investment, step0 = p.entryFee !== null ? p.final : null;
   if (inv.annualFee !== p.year1Fee || inv.stepUpFee !== step0 || inv.stepUpYear !== p.stepUpYear || inv.escalator !== p.esc || inv.support !== C.num(S.deal.support) || inv.implementation !== C.num(S.deal.deploymentFee)) {
@@ -189,7 +191,7 @@ MV.channel.pricing = {
   left() {
     /*@internal*/
     const cfg = S.cfg;
-    return pan('Distribution deal terms', fld('Contract term', 'deal.term', { t: 'sel', num: 1, opts: [[1, '1 year'], [2, '2 years'], [3, '3 years'], [4, '4 years'], [5, '5 years']] }) + fld('Commission', 'deal.commission', { t: 'sel', opts: cfg.commissionPresets.map(p => [p.id, p.label + ' · ' + pct(p.rate)]) }) + fld('Commission rate override', 'deal.commissionRate', { t: 'pct', ph: 'Preset' }) + fld('Vorixs delivery cost (% of revenue)', 'deal.deliveryPct', { t: 'pct' }) +
+    return pan('Distribution deal terms', fld('Vorixs contact for this proposal', 'deal.contact', { t: 'text', ph: cfg.proposalContact || 'Not shown', hint: 'Blank uses the default in Pricing settings' }) + fld('Contract term', 'deal.term', { t: 'sel', num: 1, opts: [[1, '1 year'], [2, '2 years'], [3, '3 years'], [4, '4 years'], [5, '5 years']] }) + fld('Commission', 'deal.commission', { t: 'sel', opts: cfg.commissionPresets.map(p => [p.id, p.label + ' · ' + pct(p.rate)]) }) + fld('Commission rate override', 'deal.commissionRate', { t: 'pct', ph: 'Preset' }) + fld('Vorixs delivery cost (% of revenue)', 'deal.deliveryPct', { t: 'pct' }) +
       fld('Approval rule', 'deal.channelRule', { t: 'sel', re: 1, opts: [['always', 'Always top approver (custom pricing)'], ['floor', 'Only below a minimum Vorixs revenue']] }) +
       ((S.deal.channelRule || S.cfg.channelApproval) === 'floor' ? fld('Minimum annual Vorixs revenue for this deal', 'deal.customFloor', { ph: money(C.num(S.cfg.channelMinimum), { full: true }), hint: `Settings minimum ${money(C.num(S.cfg.channelMinimum), { full: true })}; this deal can raise it, not lower it. Below it needs top approval` }) : '') + fld('Revenue collected to date', 'deal.collectedToDate') +
       '<p class="note">OEM and distribution pricing is custom under the spec. Choose whether every structure goes to the top approver or only those below a minimum. The wholesale fee, revenue share, minimum and volume terms are set in Overview → Commercial structure.</p>', { lab: 'Internal · not in customer sessions or exports' });

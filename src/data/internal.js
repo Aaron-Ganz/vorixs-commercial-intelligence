@@ -16,6 +16,8 @@
     pricingPolicy: 'hybrid',       // decided 16 Dec 2026: hybrid default; floors and lower switchable per deal
     lowerCapture: 0.15,            // lower policy / hybrid entry: share of modeled recurring value
     feeRounding: 1000,
+    proposalValidDays: null,      // proposals state 'valid until' only when set (decided 16 Dec: customizable)
+    proposalContact: '',          // default Vorixs contact on proposals; a deal can name its own
     entryMinShare: 0.2,            // hybrid entry fee is at least 20% of the tier floor (decided 16 Dec)
     channelMinimum: 0,             // channel: minimum annual Vorixs revenue set by Admin/CFO; deals may raise, not lower (decided 16 Dec)             // policy-computed fees round to the nearest $1,000 (decided 16 Dec)
     channelApproval: 'always',     // channel / OEM: 'always' top approver, or 'floor' (below a minimum Vorixs revenue)

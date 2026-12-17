@@ -56,13 +56,15 @@ function calc() {
     const run = () => { const all = C.run(S.ent); const r = BASIS ? C.run(S.ent, { basis: BASIS }) : all; r.all = all; return r; };
     let r = run();
     /*@internal*/
-    r.price = K.price(r.all, S.deal, S.cfg);
+    // The proposed price is always set on the Base case (decided 16 Dec); Conservative and Upside change the value shown only
+    const priceBasis = () => { if ((S.ent.caseId || 'base') === 'base') return r.all; const b = clone(S.ent); applyCase(b, 'base'); return C.run(b); };
+    r.price = K.price(priceBasis(), S.deal, S.cfg);
     const inv = S.ent.investment, p0 = r.price;
     // The customer scenario always carries the deal-desk price (no way to show a price that bypassed approval)
     const step0 = p0.entryFee !== null ? p0.final : null;
     if (inv.annualFee !== p0.year1Fee || inv.stepUpFee !== step0 || inv.stepUpYear !== p0.stepUpYear || inv.escalator !== p0.esc || inv.support !== C.num(S.deal.support) || inv.deploymentFee !== C.num(S.deal.deploymentFee)) {
       inv.annualFee = p0.year1Fee; inv.stepUpFee = step0; inv.stepUpYear = p0.stepUpYear; inv.escalator = p0.esc; inv.support = C.num(S.deal.support); inv.deploymentFee = C.num(S.deal.deploymentFee);
-      r = run(); r.price = K.price(r.all, S.deal, S.cfg);
+      r = run(); r.price = K.price(priceBasis(), S.deal, S.cfg);
     }
     const d = S.deal, pp = r.price;
     S.ent.scope = Object.assign({}, S.ent.scope, { label: pp.tier.label + ' license' });
@@ -77,7 +79,8 @@ function calc() {
   }
   let pf = C.portfolio(S.pf);
   /*@internal*/
-  if (S.pf.hybrid) { let ch = false; pf.cohorts.forEach((c, i) => { const tf = S.cfg.tiers.find(t => t.id === S.cfg.archetypeTier[S.pf.cohorts[i].archetype]); const e = Math.min(K.entryFeeFor(c.modeled, S.cfg, tf && tf.floor), c.investment); if (S.pf.cohorts[i].entryFee !== e) { S.pf.cohorts[i].entryFee = e; ch = true; } }); if (ch) pf = C.portfolio(S.pf); }
+  const pfBase = (S.pf.caseId || 'base') === 'base' ? pf : C.portfolio(Object.assign({}, S.pf, { caseId: 'base' }));
+  if (S.pf.hybrid) { let ch = false; pfBase.cohorts.forEach((c, i) => { const tf = S.cfg.tiers.find(t => t.id === S.cfg.archetypeTier[S.pf.cohorts[i].archetype]); const e = Math.min(K.entryFeeFor(c.modeled, S.cfg, tf && tf.floor), c.investment); if (S.pf.cohorts[i].entryFee !== e) { S.pf.cohorts[i].entryFee = e; ch = true; } }); if (ch) pf = C.portfolio(S.pf); }
   /*@/internal*/
   /*@internal*/pf.pricing = K.portfolioPrice(pf, S.cfg);
   const below = pf.pricing.filter(x => x.below && x.n > 0);
@@ -491,7 +494,7 @@ VIEWS.pricing = {
     /*@internal*/
     if (S.mode === 'pe') return pan('Portfolio pricing', '<p class="note" style="margin-top:0">Per-company annual investment is set by cohort in Portfolio. Tier floors are checked here.</p>' + fld('Hybrid: year-1 entry fee per company, cohort fee from year 2', 'pf.hybrid', { t: 'chk', re: 1, hint: 'Entry fee = lower-policy fee on each company’s modeled value, rounded' }) + fld('Annual escalator', 'pf.escalator', { t: 'pct' }), { lab: 'Licensing' }) + settingsPanel();
     const cfg = S.cfg;
-    return pan('Deal terms', fld('Pricing policy', 'deal.policy', { t: 'sel', re: 1, opts: [['hybrid', 'Hybrid: entry fee, step-up after evaluation'], ['floors', 'Keep tier floors'], ['lower', 'Lower floors: 15% of modeled value']], hint: 'Default set in Pricing settings' }) + fld('Licensing tier', 'deal.tier', { t: 'sel', opts: cfg.tiers.map(t => [t.id, t.label + (t.floor === null ? ' · custom' : ' · ' + money(t.floor) + ' floor')]) }) +
+    return pan('Deal terms', fld('Vorixs contact for this proposal', 'deal.contact', { t: 'text', ph: S.cfg.proposalContact || 'Not shown', hint: 'Blank uses the default in Pricing settings' }) + fld('Pricing policy', 'deal.policy', { t: 'sel', re: 1, opts: [['hybrid', 'Hybrid: entry fee, step-up after evaluation'], ['floors', 'Keep tier floors'], ['lower', 'Lower floors: 15% of modeled value']], hint: 'Default set in Pricing settings' }) + fld('Licensing tier', 'deal.tier', { t: 'sel', opts: cfg.tiers.map(t => [t.id, t.label + (t.floor === null ? ' · custom' : ' · ' + money(t.floor) + ' floor')]) }) +
       (S.deal.tier === 'oem' ? fld('Custom floor', 'deal.customFloor') : '') +
       fld('Value capture', 'deal.capture', { t: 'pct', hint: '5%, 10%, 15% or custom' }) + fld('List price override', 'deal.listPrice', { ph: 'Suggested', hint: 'Blank uses the suggested fee' }) + fld('Negotiated discount', 'deal.discount', { t: 'pct' }) +
       fld('Annual escalator', 'deal.escalator', { t: 'pct' }) + fld('Contract term', 'deal.term', { t: 'sel', num: 1, opts: [[1, '1 year'], [2, '2 years'], [3, '3 years'], [4, '4 years'], [5, '5 years']] }) +
@@ -574,7 +577,7 @@ function entitlementCompare() {
 function reviewPanel() {
   const cfg = S.cfg;
   return pan('Pricing settings', `<p class="lab" style="margin:0 0 6px">Discount approval bands</p><table class="t"><thead><tr><th class="r">Discount up to</th><th>Approver</th><th></th></tr></thead><tbody>${cfg.approvalBands.map((b, i) => `<tr><td><input data-p="cfg.approvalBands.${i}.upTo" data-label="Approval band ${i + 1} ceiling" data-t="pct" value="${esc(fmtIn(b.upTo, 'pct'))}" aria-label="Band ceiling"></td><td><input data-p="cfg.approvalBands.${i}.approver" data-label="Approval band ${i + 1} approver" data-t="text" value="${esc(b.approver)}" style="text-align:left" aria-label="Approver"></td><td><button class="btn" data-act="rmband" data-i="${i}">Remove</button></td></tr>`).join('')}</tbody></table><button class="btn" data-act="addband" style="margin-top:8px">Add band</button>` +
-    fld('Default pricing policy', 'cfg.pricingPolicy', { t: 'sel', opts: [['hybrid', 'Hybrid'], ['floors', 'Keep tier floors'], ['lower', 'Lower floors']] }) + fld('Lower policy / hybrid entry: share of modeled value', 'cfg.lowerCapture', { t: 'pct' }) + fld('Lower policy minimum annual fee', 'cfg.lowerMinimum') + fld('Hybrid step-up from contract year', 'cfg.stepUpYear', { t: 'sel', num: 1, opts: [[2, 'Year 2'], [3, 'Year 3']] }) + fld('Round policy-computed fees to', 'cfg.feeRounding', { t: 'sel', num: 1, opts: [[0, 'Exact (cents)'], [1000, 'Nearest $1,000'], [5000, 'Nearest $5,000']] }) + fld('Hybrid entry fee: minimum share of tier floor', 'cfg.entryMinShare', { t: 'pct' }) + fld('Channel / OEM approval rule (default)', 'cfg.channelApproval', { t: 'sel', opts: [['always', 'Always top approver'], ['floor', 'Below a minimum Vorixs revenue']] }) + fld('Channel / OEM minimum annual Vorixs revenue', 'cfg.channelMinimum', { hint: 'Set by Admin or CFO; a deal can raise it, not lower it' }) +
+    fld('Default pricing policy', 'cfg.pricingPolicy', { t: 'sel', opts: [['hybrid', 'Hybrid'], ['floors', 'Keep tier floors'], ['lower', 'Lower floors']] }) + fld('Lower policy / hybrid entry: share of modeled value', 'cfg.lowerCapture', { t: 'pct' }) + fld('Lower policy minimum annual fee', 'cfg.lowerMinimum') + fld('Hybrid step-up from contract year', 'cfg.stepUpYear', { t: 'sel', num: 1, opts: [[2, 'Year 2'], [3, 'Year 3']] }) + fld('Round policy-computed fees to', 'cfg.feeRounding', { t: 'sel', num: 1, opts: [[0, 'Exact (cents)'], [1000, 'Nearest $1,000'], [5000, 'Nearest $5,000']] }) + fld('Hybrid entry fee: minimum share of tier floor', 'cfg.entryMinShare', { t: 'pct' }) + fld('Proposals valid for (days)', 'cfg.proposalValidDays', { t: 'int', ph: 'Not shown', hint: 'Blank: proposals state no validity period' }) + fld('Default Vorixs contact on proposals', 'cfg.proposalContact', { t: 'text', ph: 'Not shown', hint: 'Name and email; a deal can name its own' }) + fld('Channel / OEM approval rule (default)', 'cfg.channelApproval', { t: 'sel', opts: [['always', 'Always top approver'], ['floor', 'Below a minimum Vorixs revenue']] }) + fld('Channel / OEM minimum annual Vorixs revenue', 'cfg.channelMinimum', { hint: 'Set by Admin or CFO; a deal can raise it, not lower it' }) +
     fld('Below-floor approval', 'cfg.belowFloorRule', { t: 'sel', opts: [['top', 'Always the top band approver'], ['band', 'Approver by discount band']], hint: 'Open decision' }) +
     `<p class="lab" style="margin:16px 0 6px">Tier floors</p><table class="t"><tbody>${cfg.tiers.map((t, i) => `<tr><td>${esc(t.label)}</td><td>${t.floor === null ? '<span class="note">Custom</span>' : `<input data-p="cfg.tiers.${i}.floor" data-label="${esc(t.label)} floor" data-t="money" value="${esc(fmtIn(t.floor, 'money'))}" aria-label="${esc(t.label)} floor">`}</td></tr>`).join('')}</tbody></table>
     <p class="lab" style="margin:16px 0 6px">Commission presets</p><table class="t"><tbody>${cfg.commissionPresets.map((p, i) => `<tr><td>${esc(p.label)}</td><td><input data-p="cfg.commissionPresets.${i}.rate" data-label="${esc(p.label)} commission" data-t="pct" value="${esc(fmtIn(p.rate, 'pct'))}" aria-label="${esc(p.label)} rate"></td></tr>`).join('')}</tbody></table>
@@ -663,7 +666,7 @@ function summaryDoc() {
   const banner = isDraft() ? '<p class="draft">DRAFT · pricing pending internal approval · not for distribution</p>' : custAdjusted() ? '<p class="draft">Investment figures adjusted by the viewer; not a Vorixs proposal</p>' : porOf() ? `<p class="draft">${esc(POR_TXT[porOf()])} · figures before the Vorixs investment · not a Vorixs proposal</p>` : '';
   return `<style>.doc{background:#fff;border:1px solid var(--line)}.doc .hdr-in{min-height:64px;padding:16px 28px}.doc .pg{padding:22px 28px}.doc h2{font-size:28px;margin:0 0 6px}.doc h4{font:600 11px/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin:18px 0 6px}.doc p{margin:6px 0}.doc .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));border-top:2px solid var(--ink)}.doc .figs div{padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}.doc .figs b{display:block;font:600 22px/1.2 var(--sans);font-variant-numeric:tabular-nums}.doc .pb{border-top:1px dashed var(--line)}.doc .draft{background:var(--riskbg);color:var(--risk);font:700 12px/1.3 var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:8px 12px;border-left:3px solid var(--risk);margin:0 0 12px}.doc table.t td{padding:5px 8px}</style>
   <article class="doc"><header class="hdr"><div class="grid"></div><div class="hdr-in"><div class="wm">VORIXS</div><div class="hdr-r"><div class="ci">COMMERCIAL INTELLIGENCE</div><div class="sub">${esc(date)}</div></div></div></header>
-  <div class="pg">${banner}<span class="lab">${esc(name)}</span><h2>The financial opportunity of embedding Vorixs</h2><p class="note" style="margin-top:0">Modeled results, not measured results. Values marked Illustrative are template defaults pending validation in a 30-day technical evaluation.${esc(basisNote)}</p>
+  <div class="pg">${banner}<span class="lab">${esc(name)}</span><h2>The financial opportunity of embedding Vorixs</h2><p class="note" style="margin-top:0">Modeled results, not measured results. Values marked Illustrative are template defaults pending validation in a 30-day technical evaluation.${esc(basisNote)}${propMeta().valid ? esc(' Valid until ' + propMeta().valid + '.') : ''}${propMeta().contact ? esc(' Vorixs contact: ' + propMeta().contact + '.') : ''}</p>
   <h4>Executive summary</h4><p>${esc(exec)}</p><h4>Deployment scope</h4><p>${esc(scope)}</p>
   <h4>Headline figures</h4><div class="figs">${figs.map(([l, v]) => `<div><span class="lab">${esc(l)}</span><b class="${typeof v === 'number' ? sgn(v) : ''}">${esc(typeof v === 'number' ? money(v) : v)}</b></div>`).join('')}</div>
   <h4>Major economic value drivers</h4><table class="t"><tbody>${drivers.map(([l, v], i) => `<tr${i === drivers.length - 1 ? ' class="tot"' : ''}><td>${esc(l)}</td><td class="r${sgn(v)}">${esc(money(v, { full: true }))}</td></tr>`).join('')}</tbody></table>${extra}</div>
@@ -918,10 +921,37 @@ document.addEventListener('click', async e => {
     ap.status = ok ? 'approved' : 'rejected'; ap.decidedBy = ME; ap.note = (ok ? 'Approved' : 'Rejected') + ' ' + new Date().toLocaleString('en-US');
     audit(ok ? (self ? 'Approval granted (self, owner)' : 'Approval granted') : 'Approval rejected', what); refresh(); return;
   }
-  if (a === 'save') { dlg(`<h3>Save scenario</h3><div class="fld wide"><label for="sv-name">Scenario name</label><input id="sv-name" value="${esc(S.mode === 'enterprise' ? (S.ent.customer.name || S.ent.name) : S.pf.label)}"></div><div class="acts"><button class="btn" data-act="dlg-x">Cancel</button><button class="btn pri" data-act="save-ok">Save</button></div>`); return; }
-  if (a === 'save-ok') { const name = $('sv-name').value.trim() || 'Untitled'; const id = (S.curId && S.curName === name) ? S.curId : 's-' + Date.now().toString(36); const doc = { name, mode: S.mode, aud: audOf(), data: JSON.stringify({ ent: S.ent, pf: S.pf, deal: S.deal, deals: S.deals, inf: S.inf, ch: S.ch, aud: audOf() }), updatedAt: Date.now(), by: ME || '' }; S.curId = id; S.curName = name; if (DB) { try { await DB.doc('scenarios/' + id).set(doc); toast('Saved: ' + name); } catch (_) { toast('Save failed'); } } else { SAVED = SAVED.filter(x => x.id !== id).concat([Object.assign({ id }, doc)]); toast('Saved for this session'); } audit('Scenario saved', name); $('dlg').close(); return; }
-  if (a === 'open') { const list = SAVED.slice().sort((x, y) => y.updatedAt - x.updatedAt); dlg(`<h3>Saved scenarios</h3>${list.length ? `<table class="t"><tbody>${list.map(x => `<tr><td><b>${esc(x.name)}</b><br><small style="color:var(--ink2)">${esc((AUD[x.aud] || AUD[MODE_AUD[x.mode]] || { name: x.mode }).name)} · ${esc(new Date(x.updatedAt).toLocaleString('en-US'))}</small></td><td class="r"><button class="btn" data-act="load" data-v="${esc(x.id)}">Open</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">No saved scenarios yet. Use Save to keep one for your team.</div>'}<div class="acts"><button class="btn" data-act="dlg-x">Close</button></div>`); return; }
-  if (a === 'load') { const x = SAVED.find(y => y.id === v); if (x) { let d; try { d = JSON.parse(x.data); } catch (_) { toast('That saved scenario could not be read'); return; } S.ent = migrateEnt(d.ent); S.pf = Object.assign(newPf(d.pf && d.pf.id || 'pf-a'), d.pf || {}); if (d.deal) S.deal = Object.assign(newDeal(S.ent.archetype, S.cfg), d.deal); if (d.deals) S.deals = Object.fromEntries(Object.entries(d.deals).map(([k, x]) => [k, Object.assign({ policy: S.cfg.pricingPolicy || 'hybrid' }, x)])); if (d.inf) S.inf = d.inf; if (d.ch) S.ch = d.ch; S.mode = x.mode; S.aud = d.aud || MODE_AUD[x.mode]; S.curId = x.id; S.curName = x.name; S.view = 'overview'; audit('Scenario opened', x.name); $('dlg').close(); renderMain(); } return; }
+  // Client versions (decided 16 Dec): every save keeps a new, dated version with who saved it; nothing is overwritten.
+  if (a === 'save') { const cur = SAVED.find(x => x.id === S.curId);
+    dlg(`<h3>Save a client version</h3><p class="note" style="margin-top:0">${cur ? `Adds a new version to <b>${esc(cur.name)}</b>. Earlier versions are kept.` : 'Creates a new client scenario with its first version.'}</p>
+      <div class="fld wide"><label for="sv-client">Client</label><input id="sv-client" value="${esc((cur && cur.client) || clientOf())}" placeholder="Client or prospect name"></div>
+      <div class="fld wide"><label for="sv-name">Scenario name</label><input id="sv-name" value="${esc((cur && cur.name) || clientOf() || scenarioName())}"></div>
+      <div class="fld wide"><label for="sv-note">What changed (optional)</label><input id="sv-note" placeholder="e.g. after CFO call: agent count confirmed"></div>
+      ${cur ? '<label class="tog" style="margin:6px 0"><input type="checkbox" id="sv-new"> Save as a separate scenario instead</label>' : ''}
+      <div class="acts"><button class="btn" data-act="dlg-x">Cancel</button><button class="btn pri" data-act="save-ok">Save version</button></div>`); return; }
+  if (a === 'save-ok') {
+    const client = $('sv-client').value.trim().slice(0, 200), name = ($('sv-name').value.trim() || client || 'Untitled').slice(0, 200), note = $('sv-note').value.trim().slice(0, 500);
+    const sep = $('sv-new') && $('sv-new').checked, head0 = !sep && SAVED.find(x => x.id === S.curId);
+    const id = head0 ? head0.id : 's-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), now = Date.now();
+    const data = JSON.stringify({ ent: S.ent, pf: S.pf, deal: S.deal, deals: S.deals, inf: S.inf, ch: S.ch, aud: audOf() });
+    const vid = 'v-' + now.toString(36) + Math.random().toString(36).slice(2, 6);
+    const ver = { at: now, by: ME || '', note, client, name, mode: S.mode, aud: audOf(), data };
+    const head = { name, client, mode: S.mode, aud: audOf(), data, updatedAt: now, by: ME || '', createdAt: head0 ? (head0.createdAt || head0.updatedAt || now) : now, createdBy: head0 ? (head0.createdBy || head0.by || '') : (ME || ''), versions: (head0 && head0.versions || (head0 ? 1 : 0)) + 1, lastNote: note, lastVersion: vid };
+    S.curId = id; S.curName = name; S.curVer = vid;
+    if (DB) { try { await DB.doc('scenarios/' + id + '/versions/' + vid).set(ver); await DB.doc('scenarios/' + id).set(head); toast('Saved version ' + head.versions + ' of ' + name); } catch (_) { toast('Save failed; nothing was changed'); return; } }
+    else { SAVED = SAVED.filter(x => x.id !== id).concat([Object.assign({ id }, head)]); (SAVEDV[id] = SAVEDV[id] || []).push(Object.assign({ id: vid }, ver)); toast('Saved for this session only'); }
+    audit('Client version saved', `${client || name} · version ${head.versions}${note ? ' · ' + note : ''}`); $('dlg').close(); return; }
+  if (a === 'open') { openScenarios(); return; }
+  if (a === 'hist') { openHistory(v); return; }
+  if (a === 'load' || a === 'load-ver') {
+    const [sid, vid] = String(v).split('|'), x = SAVED.find(y => y.id === sid); if (!x) return;
+    let src = x; if (a === 'load-ver') { const vs = await versionsOf(sid); src = vs.find(y => y.id === vid); if (!src) { toast('That version could not be found'); return; } }
+    let d; try { d = JSON.parse(src.data); } catch (_) { toast('That saved scenario could not be read'); return; }
+    S.ent = migrateEnt(d.ent); S.pf = Object.assign(newPf(d.pf && d.pf.id || 'pf-a'), d.pf || {}); if (d.deal) S.deal = Object.assign(newDeal(S.ent.archetype, S.cfg), d.deal); if (d.deals) S.deals = Object.fromEntries(Object.entries(d.deals).map(([k, y]) => [k, Object.assign({ policy: S.cfg.pricingPolicy || 'hybrid' }, y)])); if (d.inf) S.inf = d.inf; if (d.ch) S.ch = d.ch;
+    S.mode = src.mode || x.mode; S.aud = d.aud || MODE_AUD[S.mode]; S.curId = x.id; S.curName = x.name; S.curVer = a === 'load-ver' ? vid : (x.lastVersion || ''); S.view = 'overview';
+    audit(a === 'load-ver' ? 'Client version opened' : 'Scenario opened', x.name + (a === 'load-ver' ? ' · version of ' + new Date(src.at).toLocaleString('en-US') : '')); $('dlg').close(); renderMain();
+    if (a === 'load-ver') toast('Opened an earlier version. Saving adds it as a new version; nothing is overwritten.');
+    return; }
   if (a === 'dup') { S.curId = null; if (S.mode === 'enterprise') S.ent.customer.name = (S.ent.customer.name || 'Scenario') + ' (copy)'; else if (S.mode === 'infra') S.inf.customer.name += ' (copy)'; else if (S.mode === 'channel') S.ch.customer.name += ' (copy)'; else S.pf.label = S.pf.label + ' (copy)'; audit('Scenario duplicated', S.mode === 'enterprise' ? S.ent.customer.name : S.pf.label); renderMain(); toast('Duplicated. Save to keep it'); return; }
   /*@/internal*/
 });
@@ -941,6 +971,28 @@ async function saveLib() {
   try { await DB.doc('library/current').set({ json: JSON.stringify(ov), updatedAt: Date.now(), by: ME || '' }); } catch (_) { }
   /*@/internal*/
 }
+/*@internal*/
+// ---------- Client versions: helpers ----------
+let SAVEDV = {};   // versions kept for this session when the team database is not available
+function clientOf() { return S.mode === 'enterprise' ? (S.ent.customer.name || '') : S.mode === 'pe' ? (S.pf.sponsor || '') : S.mode === 'infra' ? (S.inf.customer.name || '') : (S.ch.customer.name || ''); }
+async function versionsOf(id) {
+  let list = (SAVEDV[id] || []).slice();
+  if (DB) { try { const snap = await DB.collection('scenarios/' + id + '/versions').get(); list = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (_) { } }
+  if (!list.length) { const x = SAVED.find(y => y.id === id); if (x) list = [{ id: '', at: x.updatedAt, by: x.by, note: 'Saved before version history was kept', data: x.data, mode: x.mode, aud: x.aud, legacy: true }]; }
+  return list.sort((p, q) => q.at - p.at);
+}
+async function namesOf(ids) { const out = {}; const u = [...new Set(ids.filter(Boolean))]; if (USER && u.length) { try { const ps = await USER.profiles(u); u.forEach(k => { out[k] = (ps[k] && ps[k].name) || ''; }); } catch (_) { } } return k => (k && (out[k] || (k === ME ? 'You' : 'A teammate'))) || 'Unknown'; }
+async function openScenarios() {
+  const list = SAVED.slice().sort((x, y) => y.updatedAt - x.updatedAt), who = await namesOf(list.map(x => x.by));
+  const groups = {}; list.forEach(x => { const k = x.client || x.name; (groups[k] = groups[k] || []).push(x); });
+  const rows = Object.entries(groups).map(([c, xs]) => `<tr><td colspan="2" style="padding-top:12px"><span class="lab" style="margin:0">${esc(c)}</span></td></tr>` + xs.map(x => `<tr><td><b>${esc(x.name)}</b><br><small style="color:var(--ink2)">${esc((AUD[x.aud] || AUD[MODE_AUD[x.mode]] || { name: x.mode }).name)} · last saved ${esc(new Date(x.updatedAt).toLocaleString('en-US'))} by ${esc(who(x.by))} · ${esc(String(x.versions || 1))} version${(x.versions || 1) > 1 ? 's' : ''}</small></td><td class="r" style="white-space:nowrap"><button class="btn" data-act="hist" data-v="${esc(x.id)}">History</button> <button class="btn pri" data-act="load" data-v="${esc(x.id)}">Open latest</button></td></tr>`).join('')).join('');
+  dlg(`<h3>Client scenarios</h3><p class="note" style="margin-top:0">Every save by anyone on the team is kept as a dated version. Open the latest, or open History to see and reopen earlier versions.</p>${list.length ? `<div class="scroll" style="max-height:60vh"><table class="t"><tbody>${rows}</tbody></table></div>` : '<div class="empty">No client scenarios saved yet. Use Save to keep one for your team.</div>'}<div class="acts"><button class="btn" data-act="dlg-x">Close</button></div>`);
+}
+async function openHistory(id) {
+  const x = SAVED.find(y => y.id === id); if (!x) return; const vs = await versionsOf(id), who = await namesOf(vs.map(y => y.by));
+  dlg(`<h3>History · ${esc(x.name)}</h3><p class="note" style="margin-top:0">${esc(x.client ? 'Client: ' + x.client + '. ' : '')}Newest first. Opening a version makes it your working copy; saving it adds a new version and keeps this one.</p><div class="scroll" style="max-height:60vh"><table class="t"><thead><tr><th>Saved</th><th>By</th><th>What changed</th><th></th></tr></thead><tbody>${vs.map((y, k) => `<tr><td style="white-space:nowrap">${esc(new Date(y.at).toLocaleString('en-US'))}${k === 0 ? ' <span class="chip c-confirmed">Latest</span>' : ''}</td><td>${esc(who(y.by))}</td><td>${esc(y.note || '—')}</td><td class="r">${y.legacy ? `<button class="btn" data-act="load" data-v="${esc(id)}">Open</button>` : `<button class="btn" data-act="load-ver" data-v="${esc(id + '|' + y.id)}">Open this version</button>`}</td></tr>`).join('')}</tbody></table></div><div class="acts"><button class="btn" data-act="open">Back to scenarios</button><button class="btn" data-act="dlg-x">Close</button></div>`);
+}
+/*@/internal*/
 async function connect() {
   try { DL = await window.claude?.use?.('downloads'); } catch (_) { DL = null; }
   /*@internal*/

@@ -8,7 +8,7 @@ Done by Claude in Aaron's browser, with his approval: sign-ups turned off; setup
 
 Next (phase B): host the internal app behind Supabase sign-in, set Authentication → URL Configuration → Site URL to that address, then resend the invitation (the first invitation's link points at the default Site URL).
 
-Prepared, **not applied** (waiting for Aaron's approval): `supabase/migrations/20261217000000_vorixs_hardening.sql`. It stops scenario inputs carrying deal terms or pricing settings (viewers can read scenarios), widens the customer-snapshot guard, and binds each approval to the exact deal terms it was requested on (a terms change supersedes pending and approved requests). Tested locally with `VX_HARDENING=1 python3 supabase/test/policy_test.py`. To apply: SQL Editor → paste the file → Run. Still open for phase B: the required approval level is computed by the app; a server-side pricing check would stop a requester choosing a lower level.
+Applied 16 Dec 2026 with Aaron's approval (verified: hash match with the tested file, guards, binding, append-only `scenario_versions`, anon has no access): `supabase/migrations/20261217000000_vorixs_hardening.sql`. It stops scenario inputs carrying deal terms or pricing settings (viewers can read scenarios), widens the customer-snapshot guard, and binds each approval to the exact deal terms it was requested on (a terms change supersedes pending and approved requests). Tested locally with `VX_HARDENING=1 python3 supabase/test/policy_test.py`. To apply: SQL Editor → paste the file → Run. Still open for phase B: the required approval level is computed by the app; a server-side pricing check would stop a requester choosing a lower level.
 
 ## One-time steps (about 5 minutes)
 

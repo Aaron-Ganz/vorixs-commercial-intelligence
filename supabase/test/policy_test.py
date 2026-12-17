@@ -155,6 +155,19 @@ if HARDEN:
     ok('terms changed after approval', f"update public.deal_terms set terms = '{{\"discount\":0.35}}' where scenario_id = '{H}'", 'lead')
     ok('approval superseded after terms change', f"select status from public.approvals where id = '{HB}'", expect='superseded')
     # 3. wider snapshot guard
+    # 4. client versions are append-only, readable by deal lead and above
+    psql(f"update public.team_members set role = 'viewer' where user_id = '{U['viewer']}'")   # promoted earlier in this script
+    ok('lead saves a client version', f"insert into public.scenario_versions (scenario_id, client, inputs, terms, note) values ('{H}', 'Acme', '{{\"ent\":{{}}}}', '{{\"discount\":0.1}}', 'first cut')", 'lead')
+    ok('second version', f"insert into public.scenario_versions (scenario_id, client, inputs, note) values ('{H}', 'Acme', '{{\"ent\":{{\"x\":1}}}}', 'after call')", 'lead2')
+    ok('versions stamped with their author', f"select count(distinct created_by) from public.scenario_versions where scenario_id = '{H}'", 'admin', expect='2')
+    no('author cannot be forged', f"insert into public.scenario_versions (scenario_id, inputs, created_by) values ('{H}', '{{}}', '{U['ceo']}') returning created_by = '{U['ceo']}'", 'lead', expect='t')
+    no('version with deal terms in inputs rejected', f"insert into public.scenario_versions (scenario_id, inputs) values ('{H}', '{{\"deal\":{{}}}}')", 'lead')
+    no('viewer saves a version', f"insert into public.scenario_versions (scenario_id, inputs) values ('{H}', '{{}}')", 'viewer')
+    ok('viewer sees no versions', 'select count(*) from public.scenario_versions', 'viewer', expect='0')
+    no('lead edits a version', f"update public.scenario_versions set note = 'x' where scenario_id = '{H}' returning 'changed'", 'lead', expect='changed')
+    no('owner edits a version', f"update public.scenario_versions set note = 'x' where scenario_id = '{H}'")
+    no('owner deletes a version', f"delete from public.scenario_versions where scenario_id = '{H}'")
+    no('admin deletes a version', f"delete from public.scenario_versions where scenario_id = '{H}' returning 'gone'", 'admin', expect='gone')
     ok('clean snapshot accepted (control)', f"insert into public.customer_shares (scenario_id, snapshot) values ('{H}', '{{\"pf\":{{\"label\":\"Portfolio A\"}}}}')", 'lead')
     no('snapshot with sponsor name rejected', f"insert into public.customer_shares (scenario_id, snapshot) values ('{H}', '{{\"pf\":{{\"sponsor\":\"X\"}}}}')", 'lead', expect=None)
     _, why = psql(f"insert into public.customer_shares (scenario_id, snapshot) values ('{H}', '{{\"pf\":{{\"sponsor\":\"X\"}}}}')", 'authenticated', 'lead')

@@ -93,7 +93,10 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 36 | Agent entitlement terms | Proposed, and confirmed in the evaluation. |
 | 37 | Claims wording | Kept as is. |
 | 38 | Commercial terms on the proposal | Left off: payment, contract and renewal terms read "to be agreed". |
-| — | Proposal validity and Vorixs contact | Not decided (question skipped); nothing shown. |
+| 39 | Client versions | Every save of a client scenario on the deal desk is kept as a new dated version with who saved it; earlier versions can be reopened, and saving a reopened version adds a new one. In Supabase (phase B) versions are append-only for everyone, the admin included. Customer-site versions are not collected. |
+| 40 | Price basis | The proposed price is always calculated on the Base case; Conservative and Upside change the value shown, never the fee (enterprise, PE entry fees, infrastructure). |
+| 41 | Showing EV early | Any deal lead may show EBITDA vs plan and EV before budget confirmation (unchanged). |
+| 42 | Placeholders | Customizable in Pricing settings: approval bands (start 10% / 20%), below-floor rule (start: CEO), channel minimum (start $0), proposal validity in days and default Vorixs contact (blank: not shown; a deal can name its own contact). |
 
 ## Flagged benchmarks (16 Dec 2026)
 
