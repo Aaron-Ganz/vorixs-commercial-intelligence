@@ -146,6 +146,21 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 66 | Cost per agent identity | Aaron: $8 stays, adjustable. Slider and box as before, plus one-tap published prices: Microsoft Entra $3, base $8, Aembit $20. |
 | 67 | Savings classifications | Mark still needs to validate the eliminated / reduced / retained / avoided tags. Flagged to Aaron to text Sara (phone reminder set for 17 Dec, 9:00 AM). Tags stay "pending technical validation" until then. |
 
+## Decided: 17 Dec 2026 (Sara's feedback: savings only, no Vorixs pricing)
+
+Sara: the tool is a presale framework to show the value, not a Vorixs pricing sheet; it must not show or commit to a Vorixs fee. Show the client's costs without Vorixs and the savings with Vorixs, excluding licensing, so licensing can later be framed as a share of savings. Aaron confirmed the choices below. These replace decisions 50–67 wherever they conflict.
+
+| # | Decision | Choice |
+|---|---|---|
+| 68 | What the tool is | One savings page for both builds. Headline: cost without Vorixs (red) and savings with Vorixs, before licensing (green), with savings as a share of the cost. No license, implementation, price card, tier list, return on investment, payback or net savings anywhere: page, one-pager or Excel. The build fails if pricing text appears in either build. |
+| 69 | Pricing views removed | Quick price, Simple view, Full analysis, See the detail and the full assessment download are gone (Aaron: "Remove them"). The pricing app, its engine and tests are on branch `archive/v3-assessment-with-pricing` and in frozen copies (docs/ARCHIVE.md). |
+| 70 | Downloads | One-pager (one Letter page) and Excel model (Cover, Summary, Inputs, Model; no Pricing tab). Upload of an edited Excel model kept. |
+| 71 | Colors | Costs red, savings green (Aaron read Sara's "br lea" as green). Brand cobalt stays for the header and buttons only. |
+| 72 | Private equity | Two inputs: portfolio companies (1–2,000) and companies adopting Vorixs. Cost and savings are for the adopting companies; a line shows the whole portfolio (cost, and savings if every company adopts). Defaults 20 and 5; per-company figures are the enterprise-software template. |
+| 73 | Copy | Plain sales language. Each cost category says what the cost is and how Vorixs helps in one line each; source shown under every default. Cost of waiting stated as one sentence ("Putting the migration off 2 years adds $X to its cost"). Delay path removed from the chart: cost without and with Vorixs, savings shaded. |
+| 74 | Savings classifications | The eliminated / reduced / avoided tags are off the page and the Excel until Mark validates them (decision 67). Every saving is described as an estimate to be confirmed in a technical evaluation. |
+| 75 | Team saving | The deal desk's saved client versions lived in the retired pricing app. Not carried over; flagged to Aaron. |
+
 **Illustrative until Vorixs confirms (flagged for Aaron):** migration cost per TB (derived from the template migration budget ÷ template TB), latency factors (batch 0.75, interactive 1.0, real-time 1.5), security-level factors (standard 1.0, high 1.3, regulated 1.7), template data volumes by company type, and the 10% a year cost of delaying migration. The PE headline cites one breach at $10.22M (IBM 2025, US average) as context only, not in totals; per-company migration uses the library templates ($150K–$10M by company type), not the $10–50M figure from the PE conversation, pending Aaron's decision.
 
 ## Flagged benchmarks (16 Dec 2026)

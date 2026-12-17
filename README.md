@@ -1,69 +1,37 @@
-# Vorixs Commercial Intelligence
+# Vorixs economic assessment
 
-Economic impact and pricing calculator for Vorixs: quantifies what Vorixs saves, avoids and enables for enterprises, PE portfolios, infrastructure operators and distribution partners, and turns that into consistent, defensible pricing.
+A presale tool for sales leaders. Pick a client type, enter what the client knows, and the page shows two numbers: **what securing the business costs without Vorixs** (red) and **how much of it Vorixs could save** (green). Savings are shown **before Vorixs licensing**, so pricing can later be set as a share of them. There is no Vorixs pricing anywhere in the tool.
 
-**Status:** P0 preview (hosted on Claude, demo data only). Production target: Next.js + TypeScript + Supabase + Vercel, per the spec.
+**Live:** public site on Vercel (`dist/customer`); deal desk copy as a private Claude artifact (`dist/internal`). Both builds show the same page.
 
-## Economic assessment (landing page)
+## What the page does
 
-Every visit opens on **the cost of doing nothing**: client, profile (enterprise, AI platform, critical infrastructure, private equity, commercial partner), horizon (1, 3 or 5 years) and scenario at the top; expandable cost sections with sliders on the left (post-quantum migration, AI agent security, cryptographic infrastructure, compute, engineering, breach exposure, investment); results that stay in view on the right (conventional spend, net savings, cumulative cost with a delay path, savings by expense, investment and net benefit). **Download assessment** gives a five-part executive document; **Download model** gives the CSV. Everything else is behind **See the detail**.
-
-## Quick price
-
-Every visit opens on **Quick price**: pick the client profile (growth company, enterprise, PE-backed company, PE firm, data center, partner), answer one or two questions, and read three numbers; **Send one-pager** downloads a single page. Answers feed the same model as the detail views. **See the detail** opens the Simple view and Full analysis (deal desk always; public site only from a private `#detail` link).
-
-## Simple view
-
-Both builds open on **Cost of waiting**: a one-page sales calculator that stacks the cost of doing nothing workstream by workstream (units × unit cost), compares it with Vorixs year by year, and shows return, payback and savings. The deal desk adds a pricing sheet (policy, tier, value capture, discount, escalator, term) with live return and approval status. Present, Download proposal, Print / PDF and Download model (CSV) work from the Simple view. **Full analysis** (switch in the header) is the complete model, unchanged. The model before the Simple view is archived: see `docs/ARCHIVE.md`.
-
-## Two builds, one engine
-
-| Build | Who | Contains |
-|---|---|---|
-| `dist/internal` | Vorixs deal team | Everything, including tier floors, value capture, price ladder, discount approvals, commissions, margins, audit log, saved scenarios |
-| `dist/customer` | Prospects, live meetings | Economic impact, proposed investment, ROI, methodology, sources. **No internal commercial data or logic is in its source.** |
-
-`node build.js` produces both and fails the build if any internal identifier appears in the customer bundle.
+- **Choices at the top:** client name, client type (enterprise, AI platform, critical infrastructure, private equity, commercial partner), years (1, 3 or 5) and scenario (conservative, base, upside). Private equity adds **portfolio companies** and **companies adopting Vorixs**; savings are for the adopting companies, with a line for the whole portfolio.
+- **Inputs on the left:** five cost categories (post-quantum migration, AI agent security, keys and certificates, extra computing, security staff and integration), each with sliders and boxes, a source for every default, and one line on how Vorixs helps. Breach risk (and partner revenue for partners) is shown for context and never counted in savings.
+- **Results on the right:** cost without Vorixs, savings with Vorixs, cost over time, where the savings come from, the cost of delaying the migration, and what is not counted.
+- **Downloads:** a one-page PDF and a live Excel model (Cover, Summary, Inputs, Model). An edited Excel model can be uploaded back into the page.
 
 ## Layout
 
 ```
-src/engine/core.js        Shared financial engine (pure functions, no DOM)
-src/engine/commercial.js  INTERNAL: pricing, approvals, commissions
-src/data/library.js       Benchmarks, cost libraries, archetypes (customer-safe)
-src/data/internal.js      INTERNAL: tiers, floors, capture, bands, presets
-src/data/demos.js         Nonconfidential demo scenarios (TA, LLR, Titan, spec examples)
-src/ui/viz.js             Formatting + charts (no dependencies)
-src/ui/app.js             Application shell (internal/customer blocks marked)
-src/index.html            Page template and design system
-test/engine.test.js       Re-performs every worked example in the spec
-build.js                  Builds dist/internal and dist/customer + leak check
-docs/                     Decisions log and production plan
+src/sales/index.html   Page and styles
+src/sales/app.js       Model, page, one-pager, Excel model and upload
+src/ui/xlsx.js         Excel writer and reader (no dependencies)
+src/ui/viz.js          Number formatting
+src/data/library.js    Benchmarks and client-type templates
+build.js               Builds dist/internal and dist/customer; fails on internal names or any pricing text
+test/                  Math check, layout sweep, Excel round trip (Playwright + Chrome; LibreOffice for Excel)
+docs/                  Decisions log and archive notes
 ```
 
 ## Commands
 
 ```
-npm test        # 38 tests: spec worked examples, integrity rules, pricing, portfolio
-npm run build   # dist/internal + dist/customer, with leak check
+npm run build        # both builds, with the leak and no-pricing checks
+npm test             # build + 400-case math check + layout sweep (11 widths x 5 client types x 2 builds)
+npm run test:excel   # Excel round trip; set XLSX_SKILL to the folder with scripts/office/soffice.py
 ```
 
-## Modeling rules enforced in code
+## Earlier versions
 
-- Savings are avoided **incremental** expenditure (Path B − Path C), never a cut to the existing security budget.
-- Risk-adjusted benefit is never in EBITDA, ROI or the pricing base.
-- One-time avoided spend is never recurring, never EBITDA, never priced into the annual fee.
-- Implementation is deducted once, in year 1.
-- Released engineering capacity is not cash unless the customer confirms it.
-- Migration: total budget **or** components, never both.
-- EV multiple applies only to sustainable recurring EBITDA.
-- Overlapping cost items are flagged and need a written explanation to count.
-
-## Second pass (16 Dec 2026)
-
-- **Six audiences** share four engines: SMB, Enterprise and PE portfolio company (enterprise engine), PE sponsor (portfolio engine), Critical infrastructure and Channel (`src/engine/modes.js`).
-- **Proposal deck** (Present): audience-specific pages from cover to methodology, version-stamped (`VX-…` analysis ID + assumptions library version), printable and downloadable.
-- **Customer view**: the internal app previews the real customer build with the current scenario (customer-safe payload only); the customer app's badge opens "About this analysis".
-- **Investment page**: deployment scope, licensing units vs scope, fee schedule in words and by year, value allocation, returns and the 30-day evaluation.
-- **Supabase**: `supabase/migrations/…_vorixs_core.sql` + `supabase/bootstrap_admin.sql`; see `docs/SUPABASE.md`.
-- Tests: 74 engine tests, 4,000-scenario exact-decimal reference, 60+ database access checks, browser regression across all audiences.
+The pricing app (deal desk with tiers, approvals and proposals; Quick price, Simple and Full analysis views) was retired on 17 Dec 2026. It is kept on branch `archive/v3-assessment-with-pricing` and in frozen copies; see `docs/ARCHIVE.md`.

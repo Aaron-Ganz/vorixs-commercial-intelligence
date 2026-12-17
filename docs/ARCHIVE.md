@@ -16,7 +16,7 @@ Before the economic assessment became the landing page, the live version (Quick 
 
 ## Assessment with Vorixs pricing (17 Dec 2026, before the savings-only rebuild)
 
-Saved at Aaron's request before Sara's feedback was applied (no Vorixs pricing anywhere; Quick price, Simple and Full analysis views removed). This is the last version with the license tiers, price card, return and payback, and the fee-based detail views.
+Saved at Aaron's request before Sara's feedback was applied (no Vorixs pricing anywhere; Quick price, Simple and Full analysis views removed). After this point `main` holds only the savings page: the pricing app's source (src/index.html, src/ui/app.js and its views), its engine (src/engine, src/data/internal.js, src/data/demos.js) and its tests were removed from `main` and live on this branch. This is the last version with the license tiers, price card, return and payback, and the fee-based detail views.
 
 | Where | What | How to restore |
 |---|---|---|

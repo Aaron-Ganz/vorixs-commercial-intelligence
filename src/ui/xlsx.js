@@ -34,7 +34,7 @@ const XL = (() => {
     band: '<b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/>', note: '<sz val="8"/><color rgb="FF595959"/><name val="Arial"/>',
     key: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>', head: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>',
     big: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>', bigInk: '<b/><sz val="10"/><color rgb="FF000000"/><name val="Arial"/>', ok: '<b/><sz val="10"/><color rgb="FF008000"/><name val="Arial"/>',
-    linkB: '<b/><sz val="10"/><color rgb="FF008000"/><name val="Arial"/>', brand: '<b/><sz val="11"/><color rgb="FF000000"/><name val="Arial"/>' };
+    linkB: '<b/><sz val="10"/><color rgb="FF008000"/><name val="Arial"/>', cost: '<b/><sz val="11"/><color rgb="FFC62828"/><name val="Arial"/>', save: '<b/><sz val="11"/><color rgb="FF1B7F3B"/><name val="Arial"/>', brand: '<b/><sz val="11"/><color rgb="FF000000"/><name val="Arial"/>' };
   const FILLS = { none: null, band: 'FF1F2A44', soft: 'FFF2F2F2', key: 'FFFFFF99', canvas: 'FFF5F6FA', cobalt: 'FF2338B5' };
   const BORDERS = { none: '<left/><right/><top/><bottom/><diagonal/>', bottom: '<left/><right/><top/><bottom/><diagonal/>', sub: '<left/><right/><top style="thin"><color rgb="FF000000"/></top><bottom/><diagonal/>',
     total: '<left/><right/><top style="thin"><color rgb="FF101B30"/></top><bottom style="double"><color rgb="FF101B30"/></bottom><diagonal/>', box: '<left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/>' };

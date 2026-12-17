@@ -2,10 +2,11 @@
   "name": "vorixs-commercial-intelligence",
   "version": "0.1.0",
   "private": true,
-  "description": "Vorixs economic impact and pricing calculator (internal + customer builds, shared engine)",
+  "description": "Vorixs economic assessment: cost without Vorixs and savings with Vorixs (no Vorixs pricing). Deal desk artifact and public site from one source.",
   "scripts": {
-    "test": "node test/engine.test.js && node test/fuzz-gen.js 3000 | python3 -I test/reference.py",
-    "build": "node build.js"
+    "build": "node build.js",
+    "test": "node build.js && python3 test/math_check.py && python3 test/layout_sweep.py",
+    "test:excel": "node build.js && python3 test/excel_roundtrip.py"
   },
   "license": "UNLICENSED"
 }
