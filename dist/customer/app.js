@@ -1546,7 +1546,8 @@ VIEWS.assess = {
   noPor: true,
   top() {
     const as = asState();
-    return `<section class="as-top"><h1>The cost of doing nothing.</h1><p>What securing your technology estate will cost as you scale, and what Vorixs could save.</p>
+    const sw = detailOk() ? `<div class="as-views" role="group" aria-label="View">${[['assess', 'Assessment'], ['quick', 'Quick price'], ['simple', 'Simple'], ['full', 'Full analysis']].map(([k, l]) => `<button data-act="ui" data-v="${k}" aria-pressed="${k === 'assess'}">${l}</button>`).join('')}</div>` : '';
+    return `<section class="as-top">${sw}<h1>The cost of doing nothing.</h1><p>What securing your technology estate will cost as you scale, and what Vorixs could save.</p>
       <div class="as-tool"><div><label for="as-cust">Client</label><input class="asf" id="as-cust" data-k="customer" type="text" placeholder="Client name" value="${esc(as.customer)}"></div>
       <div><label for="as-prof">Client profile</label><select class="asf" id="as-prof" data-k="profile">${Object.entries(AS_PROFILES).map(([k, p]) => `<option value="${k}"${as.profile === k ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>
       <div><label for="as-yrs">Horizon</label><select class="asf" id="as-yrs" data-k="years">${[1, 3, 5].map(n => `<option value="${n}"${as.years === n ? ' selected' : ''}>${n} year${n > 1 ? 's' : ''}</option>`).join('')}</select></div>
