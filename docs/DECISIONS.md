@@ -123,6 +123,10 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 54 | Separation | Breach exposure (probability × cost × risk reduction) and partner contribution are shown separately and never added to savings. Every saving is tagged with its Vorixs capability and "pending technical validation". |
 | 55 | Hand-off | See the detail carries the client name, profile, agents, migration, compute and staffing into the detailed model. |
 
+| 56 | Excel model | "Excel model" replaces the CSV on the assessment: Cover, Summary, Inputs, Model (five years) and Vorixs pricing, built in the browser with live formulas and banker conventions (blue inputs, black formulas, green links, yellow levers; scenario, profile and horizon pickers). Checked: 326 formulas, no errors in a LibreOffice recalculation, every stored value matches, headline figures match the app; switching the scenario in Excel matches the app. |
+| 57 | Print / PDF | Prints the one-page summary (exactly one Letter page), not the web page. The full assessment prints to clean Letter pages with no split rows. |
+| 58 | Pricing on the assessment | A Vorixs investment card under the headline: licence, implementation, total over the horizon and the Vorixs share of the value; "Change the price" jumps to the licence input; on the deal desk, "Pricing and approvals" opens Full analysis → Licensing & Pricing with the client carried over. Scenario switching moves only the scenario-linked values, the same in the app and in Excel. |
+
 **Illustrative until Vorixs confirms (flagged for Aaron):** migration cost per TB (derived from the template migration budget ÷ template TB), latency factors (batch 0.75, interactive 1.0, real-time 1.5), security-level factors (standard 1.0, high 1.3, regulated 1.7), template data volumes by company type, and the 10% a year cost of delaying migration. The PE headline cites one breach at $10.22M (IBM 2025, US average) as context only, not in totals; per-company migration uses the library templates ($150K–$10M by company type), not the $10–50M figure from the PE conversation, pending Aaron's decision.
 
 ## Flagged benchmarks (16 Dec 2026)

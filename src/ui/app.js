@@ -725,6 +725,7 @@ async function resolveNames() {
 /*@include ui/preview.js*/
 /*@include ui/simple.js*/
 /*@include ui/quick.js*/
+/*@include ui/xlsx.js*/
 /*@include ui/assess.js*/
 
 /* ---------- Render ---------- */
@@ -773,8 +774,8 @@ async function download(filename, data) {
   if (DL) { try { await DL.save({ filename, data }); audit('Export', filename); } catch (_) { toast('Download was not completed.'); } return; }
   // Outside the Claude host (the public site): an ordinary browser download, built in the page
   try {
-    const type = /\.csv$/.test(filename) ? 'text/csv' : /\.html?$/.test(filename) ? 'text/html' : 'text/plain';
-    const url = URL.createObjectURL(new Blob([data], { type: type + ';charset=utf-8' }));
+    const type = /\.csv$/.test(filename) ? 'text/csv;charset=utf-8' : /\.html?$/.test(filename) ? 'text/html;charset=utf-8' : /\.xlsx$/.test(filename) ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/plain;charset=utf-8';
+    const url = URL.createObjectURL(new Blob([data], { type }));
     const a = document.createElement('a'); a.href = url; a.download = filename; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000); audit('Export', filename); toast('Downloaded ' + filename);
   } catch (_) { toast('Download was blocked by the browser. Use Copy instead.'); }
@@ -888,8 +889,11 @@ document.addEventListener('click', async e => {
   if (a === 'ui') { const ui = ['assess', 'quick', 'simple', 'full'].includes(v) ? v : 'assess'; if (ui !== 'assess' && !detailOk()) return; if (S.ui === 'assess' && ui !== 'assess') asToModel(); S.ui = ui; S.view = ui === 'full' ? 'overview' : ui; audit('View', { assess: 'Economic assessment', quick: 'Quick price', simple: 'Simple', full: 'Full analysis' }[ui]); renderMain(); window.scrollTo(0, 0); return; }
   if (a === 'as-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', asOnePager()); audit('One-pager downloaded', asState().customer || AS_PROFILES[asState().profile].label); /*@internal*/await autoKeep('One-pager downloaded');/*@/internal*/ return; }
   if (a === 'as-doc') { await download('Vorixs-assessment-' + analysisId() + '.html', asDoc()); audit('Assessment downloaded', asState().customer || AS_PROFILES[asState().profile].label); /*@internal*/await autoKeep('Assessment downloaded');/*@/internal*/ return; }
-  if (a === 'as-csv') { await download('Vorixs-assessment-model-' + analysisId() + '.csv', asCsv(), 'text/csv'); /*@internal*/await autoKeep('Assessment model downloaded');/*@/internal*/ return; }
-  if (a === 'as-print') { window.print(); return; }
+  if (a === 'as-csv') { await download('Vorixs-assessment-model-' + analysisId() + '.csv', asCsv()); /*@internal*/await autoKeep('Assessment model downloaded');/*@/internal*/ return; }
+  if (a === 'as-xlsx') { let file; try { file = asXlsx(); } catch (err) { console.error(err); toast('The Excel model could not be built.'); return; } await download('Vorixs-economic-model-' + analysisId() + '.xlsx', file); audit('Excel model downloaded', asState().customer || AS_PROFILES[asState().profile].label); /*@internal*/await autoKeep('Excel model downloaded');/*@/internal*/ return; }
+  if (a === 'as-print') { asPrint(); audit('One-pager printed', asState().customer || AS_PROFILES[asState().profile].label); return; }
+  if (a === 'as-edit-inv') { const d = [...document.querySelectorAll('details.as-sec')].find(x => x.querySelector('#asn-fee')); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const f = $('asn-fee'); if (f) f.focus(); }, 400); } return; }
+  /*@internal*/if (a === 'as-pricing') { asToModel(); S.ui = 'full'; S.view = 'pricing'; audit('View', 'Licensing & Pricing from the assessment'); renderMain(); window.scrollTo(0, 0); return; }/*@/internal*/
   if (a === 'quick-prof') { setAudience(v); audit('Client profile', AUD[v].name); renderMain(); return; }
   if (a === 'quick-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', quickOnePager()); /*@internal*/await autoKeep('One-pager downloaded');/*@/internal*/ return; }
   if (a === 'aud') { setAudience(v); audit('Audience', AUD[v].name); renderMain(); window.scrollTo(0, 0); return; }
