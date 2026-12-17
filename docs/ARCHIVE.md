@@ -13,3 +13,14 @@ The full six-audience model as it stood before the Simple view was added. Everyt
 ## Quick price version (16 Dec 2026, evening)
 
 Before the economic assessment became the landing page, the live version (Quick price landing, commit `5225b59`) was saved on branch `archive/v2-quick-price`. To restore it, check out that branch and redeploy.
+
+## Assessment with Vorixs pricing (17 Dec 2026, before the savings-only rebuild)
+
+Saved at Aaron's request before Sara's feedback was applied (no Vorixs pricing anywhere; Quick price, Simple and Full analysis views removed). This is the last version with the license tiers, price card, return and payback, and the fee-based detail views.
+
+| Where | What | How to restore |
+|---|---|---|
+| GitHub | Branch `archive/v3-assessment-with-pricing` at commit `0a0b061` | Check out the branch, or reset `main` to it; Vercel redeploys automatically |
+| Claude (frozen copies, private to Aaron) | Deal desk: https://claude.ai/artifact/KF1YNMETEtgcXFDR2P1QM9 · Customer site: https://claude.ai/artifact/4GCcp35YUozxQXwn3GFtTB | Open directly; they never change. The archived deal desk has no team database |
+| Claude (live copies' history) | Deal desk version `1797507998-75cd`, customer site version `1797508000-3e47` | Restore from each artifact's version history |
+| Vercel | The 17 Dec production deployment of `0a0b061` keeps its own permanent address | Promote it to production, or redeploy the archive branch |
