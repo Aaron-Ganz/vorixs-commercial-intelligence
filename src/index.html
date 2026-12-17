@@ -196,6 +196,21 @@ details.acc[open]>summary::after{content:'–'}
 .kpis b.pos{color:var(--cobalt)}
 .kpis small{display:block;color:var(--ink2);font-size:12px;margin-top:4px}
 @media(max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis>div:nth-child(3n){border-right:1px solid var(--line)}.kpis>div:nth-child(2n){border-right:0}}
+body.qp #ctx,body.qp #nav,body.qp #sum{display:none}
+body.qp .work{grid-template-columns:minmax(0,1fr);max-width:640px;margin:0 auto}
+.qp-h{font:600 clamp(26px,3vw,34px)/1.12 var(--serif);color:var(--ink)}
+.qp-prof{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.qp-prof button{min-height:44px;border:1px solid var(--line);background:#fff;border-radius:2px;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;padding:6px 8px}
+.qp-prof button[aria-pressed=true]{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
+@media(max-width:560px){.qp-prof{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.qp-out{padding:20px 22px}
+.qp-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);font-size:16px}
+.qp-row b{font:600 clamp(24px,3vw,32px)/1.1 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.qp-row.pos,.qp-row.pos b{color:var(--cobalt)}
+.qp-note{background:#FFF6E0;color:#6B4A00;padding:10px 12px;font-size:14px;margin:16px 0 0}
+.qp-draft{color:var(--risk);font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin:0 0 6px}
+.qp-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}.qp-acts .btn{min-height:46px;font-size:15px}
+.qp-acts .btn:only-child{grid-column:1/-1}
 .kpis.k4{grid-template-columns:repeat(4,minmax(0,1fr))}.kpis.k4>div:nth-child(3n){border-right:1px solid var(--line)}.kpis.k4>div:nth-child(4n){border-right:0}
 .kpis.k2{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.k2>div:nth-child(3n){border-right:1px solid var(--line)}.kpis.k2>div:nth-child(2n){border-right:0}.kpis.k2 b{font-size:clamp(20px,2vw,26px)}
 @media(min-width:1101px){.kpis.k4 .lab{display:block;min-height:2.7em}}

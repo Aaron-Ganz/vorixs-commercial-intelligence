@@ -32,7 +32,7 @@ function setAudience(a) {
   if (A.mode === 'enterprise' && A.demo && S.ent.demo && !S.ent.edited && S.ent.demo !== A.demo && (a === 'smb' || fromAud === 'smb' || S.ent.demo === 'demo-smb')) {
     S.ent = newEnt(A.demo); applyCase(S.ent, S.ent.caseId); /*@internal*/S.deal = newDeal(S.ent.archetype, S.cfg);/*@/internal*/
   }
-  S.view = S.ui === 'simple' ? 'simple' : 'overview';
+  S.view = S.ui === 'quick' ? 'quick' : S.ui === 'simple' ? 'simple' : 'overview';
 }
 
 // Recommendation (16 Dec, pending Aaron's confirmation): customer outputs show EBITDA vs plan and enterprise

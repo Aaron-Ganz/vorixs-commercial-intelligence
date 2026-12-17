@@ -108,6 +108,10 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 45 | Builds | One codebase, two builds kept separate for compliance: the deal desk (pricing sheet, approvals) and the customer site (no internal commercial data). |
 | 46 | Archive | The full model before the Simple view is kept on GitHub branch `archive/v1-full-model` and as two frozen private copies (see ARCHIVE.md). |
 
+| 47 | Landing page | Every visit opens on Quick price: pick the client profile, answer one or two questions, read three numbers, download a one-pager. Simple view and Full analysis sit behind "See the detail". |
+| 48 | Detail on the public site | Hidden from the public landing page; opened only from a private link (`#detail`) or the deal desk's Customer view. This hides, it does not secure; the public build holds no internal data. Real sign-in with approval is phase B (Supabase). |
+| 49 | Prices on Quick price | Same rule as decision 31: the public site shows a Vorixs price only for the sample deals; otherwise "Ask us for pricing". |
+
 **Illustrative until Vorixs confirms (flagged for Aaron):** migration cost per TB (derived from the template migration budget ÷ template TB), latency factors (batch 0.75, interactive 1.0, real-time 1.5), security-level factors (standard 1.0, high 1.3, regulated 1.7), template data volumes by company type, and the 10% a year cost of delaying migration. The PE headline cites one breach at $10.22M (IBM 2025, US average) as context only, not in totals; per-company migration uses the library templates ($150K–$10M by company type), not the $10–50M figure from the PE conversation, pending Aaron's decision.
 
 ## Flagged benchmarks (16 Dec 2026)

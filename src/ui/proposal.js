@@ -142,7 +142,7 @@ function deck() {
     infrastructure: [slCover, slExec, slValue, slTenant, slFiveYear, slInvest, slEval, slMethod, slNext],
     channel: [slCover, slExec, slFiveYear, slUnit, slInvest, slEval, slMethod, slNext]
   }[a];
-  if (S.ui === 'simple') seq = [slCover, slWaiting, slInvest, slEval, slNext];   // short deck for the Simple view
+  if (S.ui !== 'full') seq = [slCover, slWaiting, slInvest, slEval, slNext];   // short deck for the Simple view
   else seq = seq.slice(0, 2).concat([slWaiting], seq.slice(2));
   return seq.map(f => f()).filter(Boolean);
 }

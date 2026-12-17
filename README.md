@@ -4,7 +4,11 @@ Economic impact and pricing calculator for Vorixs: quantifies what Vorixs saves,
 
 **Status:** P0 preview (hosted on Claude, demo data only). Production target: Next.js + TypeScript + Supabase + Vercel, per the spec.
 
-## Simple view (default)
+## Quick price (landing page)
+
+Every visit opens on **Quick price**: pick the client profile (growth company, enterprise, PE-backed company, PE firm, data center, partner), answer one or two questions, and read three numbers; **Send one-pager** downloads a single page. Answers feed the same model as the detail views. **See the detail** opens the Simple view and Full analysis (deal desk always; public site only from a private `#detail` link).
+
+## Simple view
 
 Both builds open on **Cost of waiting**: a one-page sales calculator that stacks the cost of doing nothing workstream by workstream (units × unit cost), compares it with Vorixs year by year, and shows return, payback and savings. The deal desk adds a pricing sheet (policy, tier, value capture, discount, escalator, term) with live return and approval status. Present, Download proposal, Print / PDF and Download model (CSV) work from the Simple view. **Full analysis** (switch in the header) is the complete model, unchanged. The model before the Simple view is archived: see `docs/ARCHIVE.md`.
 

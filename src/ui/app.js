@@ -132,6 +132,7 @@ const caseOf = () => S.mode === 'enterprise' ? S.ent.caseId : S.mode === 'pe' ? 
 
 /* ---------- Shell ---------- */
 function views() {
+  if (S.ui === 'quick') return [['quick', 'Quick price']];   // landing page (decided 16 Dec)
   if (S.ui === 'simple') return [['simple', 'Cost of waiting']];   // Simple view (decided 16 Dec); Full analysis keeps every page
   const v = S.mode === 'enterprise'
     ? (audOf() === 'smb' ? [['overview', 'Overview'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']] : null) || [['overview', 'Overview'], ['discovery', 'Discovery'], ['impact', 'Economic Impact'], ['pricing', INTERNAL ? 'Licensing & Pricing' : 'Investment'], ['dist', 'Distribution'], ['summary', 'Commercial Summary'], ['library', 'Benchmark Library']]
@@ -146,7 +147,7 @@ function renderCtx() {
   const sub = S.mode === 'enterprise' ? [S.ent.customer.industry, A.name].filter(Boolean).join(' · ') : S.mode === 'pe' ? 'Private equity portfolio · ' + int(R.totals.companies) + ' participating companies' : S.mode === 'infra' ? [S.inf.customer.industry, A.name].filter(Boolean).join(' · ') : [PTYPE.find(x => x[0] === S.ch.c.partnerType)?.[1], A.name].filter(Boolean).join(' · ');
   $('ctx').innerHTML = `<div class="who"><b>${esc(who)}</b><span>${esc(sub)}</span></div>
   <div class="acts">/*@internal*/<button class="btn" data-act="save">Save</button><button class="btn" data-act="open">Scenarios</button><button class="btn" data-act="dup">Duplicate</button>/*@/internal*/<button class="btn" data-act="reset">Reset</button><button class="btn pri" data-act="present">Present</button>${INTERNAL ? '<button class="btn" data-act="preview" title="See exactly what the customer sees">Customer view</button><span class="badge int">Internal</span>' : '<button class="badge cus" data-act="about" title="What this analysis is and how to use it">Customer view · About</button>'}</div>
-  <div class="segs"><div class="seg ui" role="group" aria-label="View"><button data-act="ui" data-v="simple" aria-pressed="${S.ui === 'simple'}">Simple</button><button data-act="ui" data-v="full" aria-pressed="${S.ui !== 'simple'}">Full analysis</button></div><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
+  <div class="segs"><div class="seg ui" role="group" aria-label="View"><button data-act="ui" data-v="quick" aria-pressed="${S.ui === 'quick'}">Quick price</button><button data-act="ui" data-v="simple" aria-pressed="${S.ui === 'simple'}">Simple</button><button data-act="ui" data-v="full" aria-pressed="${S.ui === 'full'}">Full analysis</button></div><div class="seg aud" role="group" aria-label="Audience">${Object.entries(AUD).map(([k, a]) => `<button data-act="aud" data-v="${k}" aria-pressed="${audOf() === k}" title="${esc(a.name)}">${esc(a.label)}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="Scenario case">${CASES.map(([k, l]) => `<button data-act="case" data-v="${k}" aria-pressed="${caseOf() === k}">${l}</button>`).join('')}</div></div>`;
   $('nav').innerHTML = views().map(([k, l]) => `<button data-act="view" data-v="${k}"${S.view === k ? ' aria-current="page"' : ''}>${esc(l)}</button>`).join('');
 }
@@ -722,9 +723,12 @@ async function resolveNames() {
 /*@include ui/proposal.js*/
 /*@include ui/preview.js*/
 /*@include ui/simple.js*/
+/*@include ui/quick.js*/
 
 /* ---------- Render ---------- */
 function renderMain() {
+  if (S.ui !== 'quick' && !detailOk()) { S.ui = 'quick'; S.view = 'quick'; }
+  document.body.classList.toggle('qp', S.ui === 'quick');
   R = calc();
   if (!views().some(([k]) => k === S.view)) S.view = views()[0][0];
   const v = VT()[S.view];
@@ -831,7 +835,7 @@ main.addEventListener('input', e => {
   if (el.dataset.ov !== undefined) { S.ent.overlapNotes[el.dataset.ov] = el.value; return; }
   if (!el.dataset.p || el.dataset.t === 'sel' || el.dataset.t === 'chk') return;
   if (el.closest('#RR') || el.closest('.cohorts')) return; // results-panel fields commit on change/Enter
-  if (/^ent\.simple\.(tb|costTB)$/.test(el.dataset.p)) return; // these reset the migration budget, so they commit on change
+  if (/^ent\.simple\.(tb|costTB)$|^quick\./.test(el.dataset.p)) return; // these reset other figures, so they commit on change
   let v = parseIn(el); if (v === undefined) return; if (el.dataset.t === 'part') v = v === null ? 0 : v;
   setp(S, el.dataset.p, v);
   if (el.dataset.t !== 'text' || /customer\.name|label/.test(el.dataset.p)) refresh();
@@ -862,6 +866,7 @@ main.addEventListener('change', e => {
   if (p === 'ent.archetype') { S.ent.investmentUnlocked = false; withScope(S.ent); }
   if (/^pf\.cohorts\.\d+\.investment$/.test(p)) S.pf.cohorts[+p.split('.')[2]].por = '';
   // Simple view: data protected and cost per TB set the migration budget; latency and security level scale the alternative's extra processing
+  if (p === 'quick.companies') quickCompanies(v);
   if (p === 'ent.simple.tb' || p === 'ent.simple.costTB') { const e = S.ent, sp = simpleInit(e); e.migration.method = 'total'; if (p === 'ent.simple.tb') { const old = C.num(prev) > 0 ? C.num(prev) : C.num(v) || 1; e.migration.total = C.r2(C.num(e.migration.total) / old * C.num(v)); } else e.migration.total = C.r2(C.num(sp.tb) * C.num(v)); e.userSet = e.userSet || {}; e.userSet['migration.total'] = true; }
   if ((p === 'ent.simple.latency' || p === 'ent.simple.level') && !(S.ent.userSet || {})['compute.altOverhead']) S.ent.compute.altOverhead = Math.round(L.caseAssumptions[S.ent.caseId || 'base'].altOverhead * simpleFactor(S.ent) * 1e6) / 1e6;
   if (p === 'ent.risk.impactRef') { const b = L.breachRefs.find(x => x.id === v); if (b) S.ent.risk.impact = b.value; }
@@ -877,7 +882,9 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v;
   if (a === 'view') { S.view = v; renderMain(); window.scrollTo(0, 0); return; }
-  if (a === 'ui') { S.ui = v === 'full' ? 'full' : 'simple'; S.view = S.ui === 'simple' ? 'simple' : 'overview'; audit('View', S.ui === 'simple' ? 'Simple' : 'Full analysis'); renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'ui') { const ui = ['quick', 'simple', 'full'].includes(v) ? v : 'quick'; if (ui !== 'quick' && !detailOk()) return; S.ui = ui; S.view = ui === 'quick' ? 'quick' : ui === 'simple' ? 'simple' : 'overview'; audit('View', { quick: 'Quick price', simple: 'Simple', full: 'Full analysis' }[ui]); renderMain(); window.scrollTo(0, 0); return; }
+  if (a === 'quick-prof') { setAudience(v); audit('Client profile', AUD[v].name); renderMain(); return; }
+  if (a === 'quick-one') { await download('Vorixs-one-pager-' + analysisId() + '.html', quickOnePager()); /*@internal*/await autoKeep('One-pager downloaded');/*@/internal*/ return; }
   if (a === 'aud') { setAudience(v); audit('Audience', AUD[v].name); renderMain(); window.scrollTo(0, 0); return; }
   if (a === 'case') { if (S.mode === 'enterprise') applyCase(S.ent, v); else if (S.mode === 'infra') applyInfCase(S.inf, v); else if (S.mode === 'channel') applyChCase(S.ch, v); else { S.pf.caseId = v; S.pf.commercialization.adoption = L.caseAssumptions[v].adoption; } audit('Scenario case', v); renderMain(); return; }
   if (a === 'about') { aboutDlg(); return; }
@@ -1064,6 +1071,7 @@ function start(saved) {
   if (st && st.ent) { if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-msp'); if (!st.aud) st.aud = MODE_AUD[st.mode] || 'enterprise'; withScope(st.ent); if (st.pf && st.pf.hybrid === undefined) { st.pf.hybrid = true; st.pf.stepUpYear = 2; } if (st.pf && st.pf.cohorts) st.pf.cohorts.forEach(c => { if (c.entryFee === undefined) pfEntry(c); }); }
   if (sane(st)) S = Object.assign(S, st);
   S.v = STATE_V;
+  S.ui = 'quick'; S.view = 'quick';   // every visit starts on Quick price
   /*@internal*/if (!S.cfg || !S.cfg.tiers) S.cfg = clone(CFG0); if (!S.deal) S.deal = newDeal(S.ent.archetype, S.cfg); if (!S.deal.refTier) Object.assign(S.deal, { refTier: S.cfg.archetypeTier[S.ent.archetype] || 'enterprise', refCapture: S.cfg.defaultCapture });/*@/internal*/
   safeRender();
   connect();
