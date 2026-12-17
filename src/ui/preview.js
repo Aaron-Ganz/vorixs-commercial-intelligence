@@ -30,7 +30,7 @@ let SHOWN_DRAFT = false;
 if (FRAMED) window.addEventListener('message', e => {
   if (e.source !== window.parent || !e.data || e.data.type !== 'vx-preview') return;
   const st = e.data.state; if (!st || !st.ent) return;
-  if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-titan');
+  if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-msp');
   SHOWN_DRAFT = !!st.draft; delete st.draft;
   if (sane(st)) { S = Object.assign(S, st); safeRender(); }
 });

@@ -87,7 +87,7 @@ for (const f of fs.readdirSync(path.join(OUT, 'customer'))) fs.copyFileSync(path
 // Leak check: internal identifiers and data must not appear anywhere in the customer bundle
 const banned = ['Titan', 'Aaron', 'LLR', 'VXInternal', 'VXCommercial', 'commissionPresets', 'approvalBands', 'belowFloor', 'S.deal', 'S.cfg', 'Universal Enterprise', 'Strategic Portfolio', 'valueCaptured', 'pricingBaseTiers', 'archetypeTier', 'Commission', 'Approval', 'REVIEW', 'floor', 'capture', 'commission', 'pricing base', 'TA Associates', 'LLR Partners', '@internal', '@customer', '__BUILD__'];
 const cdir = path.join(OUT, 'customer'); let leaks = [];
-for (const f of fs.readdirSync(cdir)) { const txt = fs.readFileSync(path.join(cdir, f), 'utf8').replace(/Math\.floor/g, ''); banned.forEach(b => { if (txt.includes(b)) leaks.push(f + ': ' + b); }); }
+for (const f of fs.readdirSync(cdir)) { const txt = fs.readFileSync(path.join(cdir, f), 'utf8').replace(/Math\.floor/g, ''); banned.forEach(b => { if (txt.includes(b)) leaks.push(f + ': ' + b); }); ['titan', 'aaron', "'llr", "'ta'", "'ta-", 'associates'].forEach(b => { if (txt.toLowerCase().includes(b)) leaks.push(f + ': ' + b + ' (any case)'); }); }
 const idir = path.join(OUT, 'internal');
 for (const f of fs.readdirSync(idir).filter(f => f.endsWith('.js') || f.endsWith('.html'))) { const txt = fs.readFileSync(path.join(idir, f), 'utf8'); ['@internal', '@customer', '__BUILD__'].forEach(b => { if (txt.includes(b)) leaks.push('internal ' + f + ': marker ' + b); }); }
 if (leaks.length) { console.error('LEAK CHECK FAILED\n' + leaks.join('\n')); process.exit(1); }

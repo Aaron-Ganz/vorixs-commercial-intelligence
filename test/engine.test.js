@@ -47,15 +47,15 @@ t('§9 admin activity: 10,000 × 20% × 30 min × $125 = $125K; 60% → $75K', (
   assert.ok(!r.lines.find(l => l.id === 'admin' && l.group === 'Operating savings'));
 });
 t('§15 Titan: ARR $2.5M, Vorixs $1M, delivery $500K, contribution $1M', () => {
-  const d = C.distribution(D.titan, 5).y1;
+  const d = C.distribution(D.mspModel, 5).y1;
   assert.strictEqual(d.adopting, 100); assert.strictEqual(d.arr, 2.5e6); assert.strictEqual(d.vx, 1e6); assert.strictEqual(d.delivery, 500000); assert.strictEqual(d.contribution, 1e6);
 });
 t('§15 Titan acquisition adds 200 addressable customers per year', () => {
-  const d = C.distribution(Object.assign({}, D.titan, { acqPerYear: 200 }), 3);
+  const d = C.distribution(Object.assign({}, D.mspModel, { acqPerYear: 200 }), 3);
   assert.strictEqual(d.rows[1].addressable, 600); assert.strictEqual(d.rows[1].adopting, 150);
 });
 t('§15 LLR commercialization: 1,000 / 150 / $3M / $1.125M / $600K / $1.275M', () => {
-  const llr = D.portfolios.find(p => p.id === 'llr');
+  const llr = D.portfolios.find(p => p.id === 'pf-b');
   const pf = C.portfolio({ caseId: 'base', cohorts: llr.cohorts, commercialization: llr.commercialization });
   const y = pf.comm.y1; assert.strictEqual(y.addressable, 1000); assert.strictEqual(y.adopting, 150); assert.strictEqual(y.arr, 3e6); assert.strictEqual(y.vx, 1125000); assert.strictEqual(y.delivery, 600000); assert.strictEqual(y.contribution, 1275000);
   assert.strictEqual(pf.totals.vxArr, 1125000);
@@ -173,17 +173,17 @@ t('TCV with 5% escalator over 3 years; commission contracted vs collected', () =
 
 console.log('Portfolio');
 t('TA illustrative: 20 companies, EV = Σ EBITDA × multiple', () => {
-  const ta = D.portfolios.find(p => p.id === 'ta'); const pf = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization });
+  const ta = D.portfolios.find(p => p.id === 'pf-a'); const pf = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization });
   assert.strictEqual(pf.totals.companies, 20); assert.ok(near(pf.totals.ev, pf.totals.ebitda * 12, 1));
 });
 t('Non-participating cohort contributes nothing', () => {
-  const ta = C.clone(D.portfolios.find(p => p.id === 'ta')); ta.cohorts[0].participating = false;
+  const ta = C.clone(D.portfolios.find(p => p.id === 'pf-a')); ta.cohorts[0].participating = false;
   const pf = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization }); assert.strictEqual(pf.totals.companies, 12); assert.strictEqual(pf.cohorts[0].ebitda, 0);
 });
 
 console.log('QA regressions (16 Dec 2026 review)');
 t('QA#1 run-rate contribution is not cut by year-1 ramp (Titan $1M via run())', () => {
-  const s = C.fromArchetype('msp'); s.modules = { migration: false, compute: false, secops: false, risk: false, revenue: true }; s.agents.enabled = false; Object.assign(s.revenue, D.titan); s.revenue.conf = 'confirmed';
+  const s = C.fromArchetype('msp'); s.modules = { migration: false, compute: false, secops: false, risk: false, revenue: true }; s.agents.enabled = false; Object.assign(s.revenue, D.mspModel); s.revenue.conf = 'confirmed';
   const r = C.run(s); assert.strictEqual(r.metrics.contribution, 1e6); assert.strictEqual(r.years[0].contribution, 500000); assert.strictEqual(r.years[1].contribution, 1e6);
   assert.strictEqual(K.price(r, deal({ tier: 'oem', customFloor: 0 }), I).base, 1e6);
 });
@@ -193,7 +193,7 @@ t('QA#2 list-price override below suggested routes for approval', () => {
 });
 t('QA#3 risk benefit is zero in metrics unless the module is on; Path A exposure hidden', () => {
   const r = C.run(C.fromArchetype('ent-software')); assert.strictEqual(r.metrics.riskBenefit, 0); assert.strictEqual(r.paths.A.exposure, null);
-  const ta = D.portfolios.find(p => p.id === 'ta'); assert.strictEqual(C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization }).totals.risk, 0);
+  const ta = D.portfolios.find(p => p.id === 'pf-a'); assert.strictEqual(C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization }).totals.risk, 0);
 });
 t('QA#4 payback only when the cumulative balance stays positive', () => {
   const s = C.fromArchetype('ent-software'); s.modules = { migration: true, compute: false, secops: false, risk: false, revenue: false }; s.agents.enabled = false;
@@ -225,7 +225,7 @@ t('Display basis: validated-only removes illustrative value from every figure', 
   assert.strictEqual(r.metrics.annualGross, 0); assert.ok(r.years.every(y => y.gross === 0)); assert.ok(r.byConf.illustrative > 0);
 });
 t('Commercialization unticked removes it from portfolio EBITDA', () => {
-  const llr = D.portfolios.find(p => p.id === 'llr'); const on = C.portfolio({ caseId: 'base', cohorts: llr.cohorts, commercialization: llr.commercialization, models: { commercial: true } });
+  const llr = D.portfolios.find(p => p.id === 'pf-b'); const on = C.portfolio({ caseId: 'base', cohorts: llr.cohorts, commercialization: llr.commercialization, models: { commercial: true } });
   const off = C.portfolio({ caseId: 'base', cohorts: llr.cohorts, commercialization: llr.commercialization, models: { commercial: false } });
   assert.ok(Math.abs(on.totals.ebitda - off.totals.ebitda - 1275000) < 0.01);
 });
@@ -252,14 +252,14 @@ t('Tier or capture changes below the policy reference price require approval', (
   const q = K.price(r, Object.assign(deal(), { refTier: 'universal-ent', refCapture: 0.10 }), I); assert.ok(!q.needsApproval);
 });
 t('Portfolio: commercialization cannot exceed participating companies', () => {
-  const llr = D.portfolios.find(p => p.id === 'llr'); const none = C.portfolio({ caseId: 'base', cohorts: llr.cohorts.map(c => Object.assign({}, c, { participating: 0 })), commercialization: llr.commercialization });
+  const llr = D.portfolios.find(p => p.id === 'pf-b'); const none = C.portfolio({ caseId: 'base', cohorts: llr.cohorts.map(c => Object.assign({}, c, { participating: 0 })), commercialization: llr.commercialization });
   assert.strictEqual(none.totals.contribution, 0); assert.strictEqual(none.totals.ev, 0);
 });
 t('Portfolio: a multiple of 0 is honored, not replaced by 12x', () => {
   const pf = C.portfolio({ caseId: 'base', cohorts: [{ id: 'x', archetype: 'ai-native', count: 1, participating: true, multiple: 0 }], commercialization: {} }); assert.strictEqual(pf.totals.ev, 0);
 });
 t('Portfolio: EV basis year 5 uses the escalated fee', () => {
-  const ta = D.portfolios.find(p => p.id === 'ta'); const a = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization, evBasis: 'y5', escalator: 0.05 }); const b = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization, evBasis: 'y5', escalator: 0.5 });
+  const ta = D.portfolios.find(p => p.id === 'pf-a'); const a = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization, evBasis: 'y5', escalator: 0.05 }); const b = C.portfolio({ caseId: 'base', cohorts: ta.cohorts, commercialization: ta.commercialization, evBasis: 'y5', escalator: 0.5 });
   assert.ok(b.totals.ev < a.totals.ev);
 });
 t('Portfolio: entered revenue scales economics only when asked', () => {

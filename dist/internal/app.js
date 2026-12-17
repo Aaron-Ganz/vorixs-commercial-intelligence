@@ -26,7 +26,7 @@ function newPf(id) { const p = D.portfolios.find(x => x.id === id) || D.portfoli
 
 function newDeal(arch, cfg) { return { policy: cfg.pricingPolicy || 'hybrid', commissionBasis: '', refTier: cfg.archetypeTier[arch] || 'enterprise', refCapture: cfg.defaultCapture, tier: cfg.archetypeTier[arch] || 'enterprise', capture: cfg.defaultCapture, listPrice: null, discount: 0, escalator: cfg.escalator, term: cfg.termYears, support: 0, downstream: 0, deploymentFee: 0, deliveryPct: cfg.deliveryPct, commission: 'direct', commissionRate: null, collectedToDate: 0, sync: true, customFloor: 0, approval: { status: 'none', key: '' } }; }
 
-let S = { v: 3, mode: 'enterprise', aud: 'enterprise', view: 'overview', display: 'all', ent: newEnt('demo-ent'), pf: newPf('ta'), inf: newInf('demo-campus'), ch: newCh('demo-titan'), pres: 0 };
+let S = { v: 3, mode: 'enterprise', aud: 'enterprise', view: 'overview', display: 'all', ent: newEnt('demo-ent'), pf: newPf('pf-a'), inf: newInf('demo-campus'), ch: newCh('demo-msp'), pres: 0 };
 S.cfg = clone(CFG0); S.deal = newDeal(S.ent.archetype, S.cfg);
 let R = null; // last calc
 let DB = null, USER = null, DL = null, ME = null;
@@ -421,7 +421,7 @@ VIEWS.dist = {
       fld('Annual premium security price', 'ent.revenue.price', { hint: 'SMB $1.2–6K · Mid-market $10–50K · Enterprise $50–250K' }) + fld('Annual wholesale Vorixs fee', 'ent.revenue.wholesale') +
       fld('Cost method', 'ent.revenue.marginMode', { t: 'sel', re: 1, opts: [['explicit', 'Explicit delivery cost'], ['margin', 'Contribution margin %']] }) + (r.marginMode === 'margin' ? fld('Contribution margin before Vorixs fee', 'ent.revenue.margin', { t: 'pct' }) : fld('Delivery cost per adopting customer', 'ent.revenue.delivery')) +
       fld('Customer base growth', 'ent.revenue.growth', { t: 'pct', max: 10 }) + fld('Addressable customers added by acquisitions each year', 'ent.revenue.acqPerYear', { t: 'int' }) +
-      (INTERNAL ? `<button class="btn" data-act="titan" style="margin-top:10px">Load Titan illustrative model</button>` : `<button class="btn" data-act="titan" style="margin-top:10px">Load illustrative MSP model</button>`), { lab: 'Distribution inputs', sub: 'For MSPs, MSSPs, OEMs and platforms embedding or reselling Vorixs. Commercial modeling hypotheses, not verified market prices.' });
+      (INTERNAL ? `<button class="btn" data-act="msp-preset" style="margin-top:10px">Load Titan illustrative model</button>` : `<button class="btn" data-act="msp-preset" style="margin-top:10px">Load illustrative MSP model</button>`), { lab: 'Distribution inputs', sub: 'For MSPs, MSSPs, OEMs and platforms embedding or reselling Vorixs. Commercial modeling hypotheses, not verified market prices.' });
   },
   right() {
     const d = C.distribution(S.ent.revenue, 5); const y = d.y1;
@@ -1502,7 +1502,7 @@ document.addEventListener('click', async e => {
     if (n > tot) toast('Portfolio has ' + tot + ' companies; add cohorts for a larger rollout'); audit('Rollout', want + '-company'); renderMain(); return;
   }
   if (a === 'agentdemo') { const x = D.agentExample; Object.assign(S.ent.agents, { current: x.current, growth: x.growth, price: x.price, listDiscount: 0, cap: null, basis: 'per-agent', avoidable: x.avoidable }); audit('Preset', 'Spec agent example'); renderMain(); toast('Spec example loaded: license is set separately'); return; }
-  if (a === 'titan') { Object.assign(S.ent.revenue, clone(D.titan)); S.ent.modules.revenue = true; audit('Preset', 'Titan illustrative distribution' || 'Illustrative MSP distribution'); renderMain(); return; }
+  if (a === 'msp-preset') { Object.assign(S.ent.revenue, clone(D.mspModel)); S.ent.modules.revenue = true; audit('Preset', 'Titan illustrative distribution' || 'Illustrative MSP distribution'); renderMain(); return; }
   if (a === 'dl-html') { await download('Vorixs-financial-summary.html', summaryHtml()); return; }
   if (a === 'dl-csv') { await download('Vorixs-model.csv', csvModel()); return; }
   if (a === 'copy-sum') { try { await navigator.clipboard.writeText(summaryText()); audit('Export', 'Summary copied'); toast('Summary copied'); } catch (_) { toast('Copy was blocked by the browser'); } return; }
@@ -1528,7 +1528,7 @@ document.addEventListener('click', async e => {
   if (a === 'save') { dlg(`<h3>Save scenario</h3><div class="fld wide"><label for="sv-name">Scenario name</label><input id="sv-name" value="${esc(S.mode === 'enterprise' ? (S.ent.customer.name || S.ent.name) : S.pf.label)}"></div><div class="acts"><button class="btn" data-act="dlg-x">Cancel</button><button class="btn pri" data-act="save-ok">Save</button></div>`); return; }
   if (a === 'save-ok') { const name = $('sv-name').value.trim() || 'Untitled'; const id = (S.curId && S.curName === name) ? S.curId : 's-' + Date.now().toString(36); const doc = { name, mode: S.mode, aud: audOf(), data: JSON.stringify({ ent: S.ent, pf: S.pf, deal: S.deal, deals: S.deals, inf: S.inf, ch: S.ch, aud: audOf() }), updatedAt: Date.now(), by: ME || '' }; S.curId = id; S.curName = name; if (DB) { try { await DB.doc('scenarios/' + id).set(doc); toast('Saved: ' + name); } catch (_) { toast('Save failed'); } } else { SAVED = SAVED.filter(x => x.id !== id).concat([Object.assign({ id }, doc)]); toast('Saved for this session'); } audit('Scenario saved', name); $('dlg').close(); return; }
   if (a === 'open') { const list = SAVED.slice().sort((x, y) => y.updatedAt - x.updatedAt); dlg(`<h3>Saved scenarios</h3>${list.length ? `<table class="t"><tbody>${list.map(x => `<tr><td><b>${esc(x.name)}</b><br><small style="color:var(--ink2)">${esc((AUD[x.aud] || AUD[MODE_AUD[x.mode]] || { name: x.mode }).name)} · ${esc(new Date(x.updatedAt).toLocaleString('en-US'))}</small></td><td class="r"><button class="btn" data-act="load" data-v="${esc(x.id)}">Open</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">No saved scenarios yet. Use Save to keep one for your team.</div>'}<div class="acts"><button class="btn" data-act="dlg-x">Close</button></div>`); return; }
-  if (a === 'load') { const x = SAVED.find(y => y.id === v); if (x) { let d; try { d = JSON.parse(x.data); } catch (_) { toast('That saved scenario could not be read'); return; } S.ent = migrateEnt(d.ent); S.pf = Object.assign(newPf(d.pf && d.pf.id || 'ta'), d.pf || {}); if (d.deal) S.deal = Object.assign(newDeal(S.ent.archetype, S.cfg), d.deal); if (d.deals) S.deals = Object.fromEntries(Object.entries(d.deals).map(([k, x]) => [k, Object.assign({ policy: S.cfg.pricingPolicy || 'hybrid' }, x)])); if (d.inf) S.inf = d.inf; if (d.ch) S.ch = d.ch; S.mode = x.mode; S.aud = d.aud || MODE_AUD[x.mode]; S.curId = x.id; S.curName = x.name; S.view = 'overview'; audit('Scenario opened', x.name); $('dlg').close(); renderMain(); } return; }
+  if (a === 'load') { const x = SAVED.find(y => y.id === v); if (x) { let d; try { d = JSON.parse(x.data); } catch (_) { toast('That saved scenario could not be read'); return; } S.ent = migrateEnt(d.ent); S.pf = Object.assign(newPf(d.pf && d.pf.id || 'pf-a'), d.pf || {}); if (d.deal) S.deal = Object.assign(newDeal(S.ent.archetype, S.cfg), d.deal); if (d.deals) S.deals = Object.fromEntries(Object.entries(d.deals).map(([k, x]) => [k, Object.assign({ policy: S.cfg.pricingPolicy || 'hybrid' }, x)])); if (d.inf) S.inf = d.inf; if (d.ch) S.ch = d.ch; S.mode = x.mode; S.aud = d.aud || MODE_AUD[x.mode]; S.curId = x.id; S.curName = x.name; S.view = 'overview'; audit('Scenario opened', x.name); $('dlg').close(); renderMain(); } return; }
   if (a === 'dup') { S.curId = null; if (S.mode === 'enterprise') S.ent.customer.name = (S.ent.customer.name || 'Scenario') + ' (copy)'; else if (S.mode === 'infra') S.inf.customer.name += ' (copy)'; else if (S.mode === 'channel') S.ch.customer.name += ' (copy)'; else S.pf.label = S.pf.label + ' (copy)'; audit('Scenario duplicated', S.mode === 'enterprise' ? S.ent.customer.name : S.pf.label); renderMain(); toast('Duplicated. Save to keep it'); return; }
   
 });
@@ -1574,6 +1574,8 @@ const STATE_V = 3;
 function migrate(st) {
   if (!st || typeof st !== 'object' || !st.ent || typeof st.v !== 'number' || st.v > STATE_V) return null;
   st.ent = migrateEnt(st.ent);
+  if (st.ch && !D.channel.some(x => x.id === st.ch.demo)) { st.ch.demo = st.ch.id = D.channel[0].id; }   // renamed sample ids
+  if (st.pf && !D.portfolios.some(x => x.id === st.pf.id)) { const P = D.portfolios[st.pf.cohorts && st.pf.cohorts.some(c => /^l/.test(c.id)) ? 1 : 0]; const map = new Map(P.cohorts.map(c => [c.id.split('-')[1] + ':' + c.archetype, c.id])); st.pf.id = P.id; (st.pf.cohorts || []).forEach(c => { const k = String(c.id).split('-').slice(1).join('-') + ':' + c.archetype; if (map.has(k)) c.id = map.get(k); }); }
   
   st.cfg = Object.assign(clone(CFG0), st.cfg && Array.isArray(st.cfg.tiers) ? st.cfg : {});
   const fixDeal = d => { if (d && typeof d === 'object' && !d.policy) d.policy = st.cfg.pricingPolicy || 'hybrid'; };
@@ -1588,7 +1590,7 @@ function start(saved) {
   if (!st) { try { st = JSON.parse(localStorage.getItem('vx-' + BUILD) || 'null'); } catch (_) { st = null; } }
   
   st = migrate(st);
-  if (st && st.ent) { if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-titan'); if (!st.aud) st.aud = MODE_AUD[st.mode] || 'enterprise'; withScope(st.ent); if (st.pf && st.pf.hybrid === undefined) { st.pf.hybrid = true; st.pf.stepUpYear = 2; } if (st.pf && st.pf.cohorts) st.pf.cohorts.forEach(c => { if (c.entryFee === undefined) pfEntry(c); }); }
+  if (st && st.ent) { if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-msp'); if (!st.aud) st.aud = MODE_AUD[st.mode] || 'enterprise'; withScope(st.ent); if (st.pf && st.pf.hybrid === undefined) { st.pf.hybrid = true; st.pf.stepUpYear = 2; } if (st.pf && st.pf.cohorts) st.pf.cohorts.forEach(c => { if (c.entryFee === undefined) pfEntry(c); }); }
   if (sane(st)) S = Object.assign(S, st);
   S.v = STATE_V;
   if (!S.cfg || !S.cfg.tiers) S.cfg = clone(CFG0); if (!S.deal) S.deal = newDeal(S.ent.archetype, S.cfg); if (!S.deal.refTier) Object.assign(S.deal, { refTier: S.cfg.archetypeTier[S.ent.archetype] || 'enterprise', refCapture: S.cfg.defaultCapture });

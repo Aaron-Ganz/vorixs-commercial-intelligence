@@ -21,7 +21,7 @@ function withScope(s) { const a = L.archetypes[s.archetype] || {}; s.scopeDetail
 function pfEntry(c, pfId) { const pr = D.proposals && D.proposals.portfolios && (D.proposals.portfolios[pfId || (S && S.pf && S.pf.id)] || {})[c.id]; if (pr && pr.archetype === c.archetype) { c.investment = pr.investment; c.entryFee = pr.entryFee; c.por = ''; } else { c.investment = 0; c.entryFee = null; c.por = (L.archetypes[c.archetype] || {}).custom ? 'custom' : 'request'; } return c; }
 function newPf(id) { const p = D.portfolios.find(x => x.id === id) || D.portfolios[0]; return { id: p.id, label: INTERNAL ? p.label : p.neutral, sponsor: INTERNAL ? p.sponsor : '', evBasis: 'runrate', scaleToRevenue: false, scaleElasticity: 0.7, multiple: 12, budgetDefault: 'planned', note: p.note, caseId: 'base', cohorts: clone(p.cohorts).map(c => pfEntry(c, p.id)), commercialization: clone(p.commercialization), realizationY1: 0.5, escalator: 0.05, risk: { enabled: false, disclosed: false }, models: { sponsor: false, preferred: true, pooled: false, commercial: p.commercialization.companies > 0 }, hybrid: true, stepUpYear: 2 }; }
 
-let S = { v: 3, mode: 'enterprise', aud: 'enterprise', view: 'overview', display: 'all', ent: newEnt('demo-ent'), pf: newPf('ta'), inf: newInf('demo-campus'), ch: newCh('demo-titan'), pres: 0 };
+let S = { v: 3, mode: 'enterprise', aud: 'enterprise', view: 'overview', display: 'all', ent: newEnt('demo-ent'), pf: newPf('pf-a'), inf: newInf('demo-campus'), ch: newCh('demo-msp'), pres: 0 };
 
 let R = null;
 let DB = null, USER = null, DL = null, ME = null;
@@ -380,7 +380,7 @@ VIEWS.dist = {
       fld('Annual premium security price', 'ent.revenue.price', { hint: 'SMB $1.2–6K · Mid-market $10–50K · Enterprise $50–250K' }) + fld('Annual wholesale Vorixs fee', 'ent.revenue.wholesale') +
       fld('Cost method', 'ent.revenue.marginMode', { t: 'sel', re: 1, opts: [['explicit', 'Explicit delivery cost'], ['margin', 'Contribution margin %']] }) + (r.marginMode === 'margin' ? fld('Contribution margin before Vorixs fee', 'ent.revenue.margin', { t: 'pct' }) : fld('Delivery cost per adopting customer', 'ent.revenue.delivery')) +
       fld('Customer base growth', 'ent.revenue.growth', { t: 'pct', max: 10 }) + fld('Addressable customers added by acquisitions each year', 'ent.revenue.acqPerYear', { t: 'int' }) +
-      (INTERNAL ? `` : `<button class="btn" data-act="titan" style="margin-top:10px">Load illustrative MSP model</button>`), { lab: 'Distribution inputs', sub: 'For MSPs, MSSPs, OEMs and platforms embedding or reselling Vorixs. Commercial modeling hypotheses, not verified market prices.' });
+      (INTERNAL ? `` : `<button class="btn" data-act="msp-preset" style="margin-top:10px">Load illustrative MSP model</button>`), { lab: 'Distribution inputs', sub: 'For MSPs, MSSPs, OEMs and platforms embedding or reselling Vorixs. Commercial modeling hypotheses, not verified market prices.' });
   },
   right() {
     const d = C.distribution(S.ent.revenue, 5); const y = d.y1;
@@ -1082,7 +1082,7 @@ let SHOWN_DRAFT = false;
 if (FRAMED) window.addEventListener('message', e => {
   if (e.source !== window.parent || !e.data || e.data.type !== 'vx-preview') return;
   const st = e.data.state; if (!st || !st.ent) return;
-  if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-titan');
+  if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-msp');
   SHOWN_DRAFT = !!st.draft; delete st.draft;
   if (sane(st)) { S = Object.assign(S, st); safeRender(); }
 });
@@ -1267,7 +1267,7 @@ document.addEventListener('click', async e => {
     if (n > tot) toast('Portfolio has ' + tot + ' companies; add cohorts for a larger rollout'); audit('Rollout', want + '-company'); renderMain(); return;
   }
   if (a === 'agentdemo') { const x = D.agentExample; Object.assign(S.ent.agents, { current: x.current, growth: x.growth, price: x.price, listDiscount: 0, cap: null, basis: 'per-agent', avoidable: x.avoidable }); audit('Preset', 'Spec agent example'); renderMain(); toast('Spec example loaded: license is set separately'); return; }
-  if (a === 'titan') { Object.assign(S.ent.revenue, clone(D.titan)); S.ent.modules.revenue = true; audit('Preset', 'Illustrative MSP distribution'); renderMain(); return; }
+  if (a === 'msp-preset') { Object.assign(S.ent.revenue, clone(D.mspModel)); S.ent.modules.revenue = true; audit('Preset', 'Illustrative MSP distribution'); renderMain(); return; }
   if (a === 'dl-html') { await download('Vorixs-financial-summary.html', summaryHtml()); return; }
   if (a === 'dl-csv') { await download('Vorixs-model.csv', csvModel()); return; }
   if (a === 'copy-sum') { try { await navigator.clipboard.writeText(summaryText()); audit('Export', 'Summary copied'); toast('Summary copied'); } catch (_) { toast('Copy was blocked by the browser'); } return; }
@@ -1297,6 +1297,8 @@ const STATE_V = 3;
 function migrate(st) {
   if (!st || typeof st !== 'object' || !st.ent || typeof st.v !== 'number' || st.v > STATE_V) return null;
   st.ent = migrateEnt(st.ent);
+  if (st.ch && !D.channel.some(x => x.id === st.ch.demo)) { st.ch.demo = st.ch.id = D.channel[0].id; }
+  if (st.pf && !D.portfolios.some(x => x.id === st.pf.id)) { const P = D.portfolios[st.pf.cohorts && st.pf.cohorts.some(c => /^l/.test(c.id)) ? 1 : 0]; const map = new Map(P.cohorts.map(c => [c.id.split('-')[1] + ':' + c.archetype, c.id])); st.pf.id = P.id; (st.pf.cohorts || []).forEach(c => { const k = String(c.id).split('-').slice(1).join('-') + ':' + c.archetype; if (map.has(k)) c.id = map.get(k); }); }
 
   st.v = STATE_V; return st;
 }
@@ -1307,7 +1309,7 @@ function start(saved) {
   if (!st) { try { st = JSON.parse(localStorage.getItem('vx-' + BUILD) || 'null'); } catch (_) { st = null; } }
   if (FRAMED) st = null;
   st = migrate(st);
-  if (st && st.ent) { if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-titan'); if (!st.aud) st.aud = MODE_AUD[st.mode] || 'enterprise'; withScope(st.ent); if (st.pf && st.pf.hybrid === undefined) { st.pf.hybrid = true; st.pf.stepUpYear = 2; } if (st.pf && st.pf.cohorts) st.pf.cohorts.forEach(c => { if (c.entryFee === undefined) pfEntry(c); }); }
+  if (st && st.ent) { if (!st.inf) st.inf = newInf('demo-campus'); if (!st.ch) st.ch = newCh('demo-msp'); if (!st.aud) st.aud = MODE_AUD[st.mode] || 'enterprise'; withScope(st.ent); if (st.pf && st.pf.hybrid === undefined) { st.pf.hybrid = true; st.pf.stepUpYear = 2; } if (st.pf && st.pf.cohorts) st.pf.cohorts.forEach(c => { if (c.entryFee === undefined) pfEntry(c); }); }
   if (sane(st)) S = Object.assign(S, st);
   S.v = STATE_V;
 
