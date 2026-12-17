@@ -25,7 +25,8 @@ def model(s, basis):
     M = s['modules']; Y = 5 if num(s['finance'].get('years'), 5) >= 5 else 3
     inv = s['investment']; fee1 = pos(inv['annualFee']); esc = max(D(-1), num(inv['escalator']))
     stepF = None if inv.get('stepUpFee') in (None, '') else pos(inv['stepUpFee']); stepY = max(2, int(num(inv.get('stepUpYear'), 2)))
-    feeB = lambda y: stepF if stepF is not None and y >= stepY else fee1
+    # decided 16 Dec: entry fee flat until the step-up; standard fee as quoted in the step-up year, escalating after
+    feeAt = lambda y: (fee1 if y < stepY else stepF * (1 + esc) ** (y - stepY)) if stepF is not None else fee1 * (1 + esc) ** (y - 1)
     impl = pos(inv['implHours']) * pos(inv['implRate']) + pos(inv['deploymentFee'])
     support = pos(inv['support'])
     co = s.get('confOverrides') or {}
@@ -69,6 +70,7 @@ def model(s, basis):
             tools.append({'id': 'agent-model', 'group': 'agent-identity', 'sav': curve[0], 'conf': lowest(a['conf'], a.get('avoidConf') or 'illustrative'), 'derived': True, 'status': 'avoid'})
         for t in so['tooling']:
             tools.append({'id': t['id'], 'group': t['group'], 'sav': pos(t['amount']) * (c01(t['avoid']) if t['status'] in ('avoid', 'retire') else 0), 'conf': t['conf'], 'derived': False, 'status': t['status']})
+        derived = {('tool-' + t['id']) for t in tools if t['derived']}
         notes = s.get('overlapNotes') or {}
         for k, groups in OVERLAP.items():
             hit = [t for t in tools if t['sav'] > 0 and t['group'] in groups]
@@ -96,7 +98,7 @@ def model(s, basis):
         if sec['rel'] != 0: L.append(['admin', 'op' if sec['cash'] > 0 else 'rel', sec['rel'], co.get('admin') or sec['adConf']])
     if dist: L.append(['contribution', 'contrib', dist['rr'], co.get('contribution') or dist['conf']])
     bdef = s.get('budgetDefault') or 'planned'; bo = s.get('budgeted') or {}
-    tstat = {('tool-' + t['id']): t['status'] for t in (sec['tools'] if sec else [])}
+    tstat = {('tool-' + t['id']): t['status'] for t in (sec['tools'] if sec else []) if not t['derived']}  # agent-growth tooling budgeted only once confirmed
     for l in L:
         st = tstat.get(l[0])
         if bdef == 'all': dflt = True
@@ -127,7 +129,7 @@ def model(s, basis):
         if sec: g_ += sum((t['sav'] for t in sec['tools'] if not t['derived'] and keep('tool-' + t['id'])), D(0)) * rp
         if sec and keep('admin'): g_ += sec['cash'] * rp
         ct = dist['drow'](y, rp) if dist and keep('contribution') else D(0)
-        fee = feeB(y) * (1 + esc) ** (y - 1); invest = fee + ovY(y) + support + (impl if y == 1 else 0)
+        fee = feeAt(y); invest = fee + ovY(y) + support + (impl if y == 1 else 0)
         years.append({'gross': g_, 'contribution': ct, 'oneTime': one if y == ty else D(0), 'fee': fee + ovY(y), 'support': support, 'investment': invest, 'net': g_ + ct + (one if y == ty else 0) - invest})
     cumN = lambda n: sum((y['net'] for y in years[:n]), D(0)); invN = lambda n: sum((y['investment'] for y in years[:n]), D(0))
     d = max(D(0), num(s['finance'].get('discountRate'), '0.12'))
@@ -162,21 +164,30 @@ def price(allL, deal, ov):
     ladder = [(rf(max(D(0), base_for(CONF[:k]) * D('0.15'))) if pol == 'lower' else max(tfloor, rf(base_for(CONF[:k]) * cap))) for k in (1, 2, 3, 4)]
     lst = sugg if deal.get('listPrice') in (None, '') else pos(deal['listPrice'])
     disc = c01(deal.get('discount')); final = lst * (1 - disc)
-    entry = min(low, final) if pol == 'hybrid' else None
+    minE = rf(D('0.2') * tfloor); entry = min(final, max(low, minE)) if pol == 'hybrid' else None
     rt = TIERS.get(deal.get('refTier') or deal['tier']); rfloor = tfloor if rt is None else D(rt)
-    ref = low if pol == 'lower' else max(rfloor, rf(base * min(D(1), max(D(0), num(deal.get('refCapture'), '0.10')))))
-    eff = max(disc, (1 - final / sugg) if sugg > 0 else D(0), (1 - final / ref) if ref > 0 else D(0))
+    ref = max(rfloor, rf(base * min(D(1), max(D(0), num(deal.get('refCapture'), '0.10')))))   # default policy (hybrid) price
+    esc = max(D(-1), num(deal.get('escalator'), '0.05')); term = min(10, max(1, int(num(deal.get('term'), 3).to_integral_value(rounding=ROUND_HALF_UP))))
+    s0 = 2 if entry is not None else 1; ex = list(range(0, 3 - s0 + 1))
+    g = lambda e: sum(((1 + e) ** k for k in ex), D(0))
+    escD = max(D(0), 1 - g(esc) / g(D('0.05'))) if ex and esc < D('0.05') else D(0)
+    eff = max(disc, (1 - final / sugg) if sugg > 0 else D(0), (1 - final / ref) if ref > 0 else D(0), escD)
     band = next((b for b in BANDS if eff <= b[0] + D('1e-9')), BANDS[-1])
     below = final < floor - D('0.005')
-    approver = 'CEO' if below else (band[1] if eff > D('1e-9') else None)
-    esc = max(D(-1), num(deal.get('escalator'), '0.05')); term = min(10, max(1, int(num(deal.get('term'), 3).to_integral_value(rounding=ROUND_HALF_UP))))
+    prate = COMM[deal['commission']]; rate = c01(num(deal.get('commissionRate'), prate))
+    rank = -1
+    if eff > D('1e-9'): rank = max(rank, BANDS.index(band))
+    if term < 3: rank = max(rank, 0)
+    if rate > prate + D('1e-9'): rank = max(rank, 1)
+    if tf is None and not num(deal.get('customFloor')) > 0: rank = 2
+    if below: rank = 2
+    approver = BANDS[rank][1] if rank >= 0 else None
     sup, dn, dep = pos(deal.get('support')), pos(deal.get('downstream')), pos(deal.get('deploymentFee'))
     oy = lambda y: ov[y - 1] if y <= len(ov) else D(0)
-    feeY = lambda y: (entry if entry is not None and y < 2 else final) * (1 + esc) ** (y - 1)
+    feeY = lambda y: (entry if y < 2 else final * (1 + esc) ** (y - 2)) if entry is not None else final * (1 + esc) ** (y - 1)
     bill = [(feeY(y), oy(y), sup, dn, dep if y == 1 else D(0)) for y in range(1, term + 1)]
     tcv = sum((f + o + a + d + e for f, o, a, d, e in bill), D(0))
     acv = feeY(1) + sup + dn + oy(1); dlv = acv * c01(num(deal.get('deliveryPct'), '0.15'))
-    rate = c01(num(deal.get('commissionRate'), COMM[deal['commission']]))
     basis = deal.get('commissionBasis') or ('all' if deal['commission'] == 'distribution' else 'all')
     cb = lambda b: b[0] if basis == 'software' else (b[0] + b[1] + b[3] if basis == 'recurring' else sum(b))
     cbase = sum((cb(b) for b in bill), D(0)); abase = cb(bill[0]) - (bill[0][4] if basis == 'all' else 0)

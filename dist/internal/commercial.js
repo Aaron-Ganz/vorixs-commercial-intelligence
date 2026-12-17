@@ -26,7 +26,7 @@
   // Policy-computed fees round to the nearest unit (Aaron, 16 Dec: nearest $1,000). List overrides and
   // negotiated discounts are applied as entered.
   function roundFee(x, cfg) { const u = Math.max(0, num(cfg.feeRounding, 0)); x = Math.max(0, num(x)); return u > 0 ? Math.round(parseFloat((x / u).toPrecision(12))) * u : r2(x); }
-  function entryFeeFor(modeled, cfg) { return roundFee(Math.max(Math.max(0, num(cfg.lowerMinimum, 0)), modeled * Math.min(1, Math.max(0, num(cfg.lowerCapture, 0.15)))), cfg); }
+  function entryFeeFor(modeled, cfg, tierFloor) { return Math.max(roundFee(Math.min(1, Math.max(0, num(cfg.entryMinShare, 0.2))) * Math.max(0, num(tierFloor)), cfg), roundFee(Math.max(Math.max(0, num(cfg.lowerMinimum, 0)), modeled * Math.min(1, Math.max(0, num(cfg.lowerCapture, 0.15)))), cfg)); }
   function price(result, deal, cfg) {
     const policy = deal.policy || cfg.pricingPolicy || 'floors';
     const tier = cfg.tiers.find(t => t.id === deal.tier) || cfg.tiers[0];
@@ -43,36 +43,53 @@
     const list = deal.listPrice === null || deal.listPrice === undefined || deal.listPrice === '' ? suggested : Math.max(0, num(deal.listPrice));
     const discount = Math.min(1, Math.max(0, num(deal.discount)));
     const final = r2(list * (1 - discount));                       // standard annual fee (after step-up in hybrid)
-    const entryFee = policy === 'hybrid' ? r2(Math.min(lowerFee, final)) : null;   // hybrid year-1 fee, set by policy
+    // Hybrid year-1 entry fee: the lower-policy fee, but never below a minimum share of the tier floor (decided 16 Dec: 20%)
+    const minEntry = roundFee(Math.min(1, Math.max(0, num(cfg.entryMinShare, 0.2))) * tierFloor, cfg);
+    const entryFee = policy === 'hybrid' ? r2(Math.min(final, Math.max(lowerFee, minEntry))) : null;
     const stepUpYear = Math.max(2, Math.round(num(cfg.stepUpYear, 2)));
     // Policy reference price (template tier at default capture, or the lower-policy fee): moving below it
     // through tier, capture, list override or discount is an effective discount and routes for approval.
     const refTier = cfg.tiers.find(t => t.id === deal.refTier) || tier;
     const refFloor = refTier.floor === null ? tierFloor : Math.max(0, num(refTier.floor));
-    const reference = policy === 'lower' ? lowerFee : r2(Math.max(refFloor, roundFee(base * Math.min(1, Math.max(0, num(deal.refCapture, cfg.defaultCapture))), cfg)));
-    const effDiscount = Math.max(discount, suggested > 0 ? 1 - final / suggested : 0, reference > 0 ? 1 - final / reference : 0);
+    // Every move is measured against the default-policy price (decided 16 Dec): the reference is the template
+    // tier at default capture under the default pricing policy, whatever policy this deal uses.
+    const defPolicy = cfg.pricingPolicy || 'hybrid';
+    const reference = defPolicy === 'lower' ? lowerFee : r2(Math.max(refFloor, roundFee(base * Math.min(1, Math.max(0, num(deal.refCapture, cfg.defaultCapture))), cfg)));
+    const esc = Math.max(-1, num(deal.escalator, cfg.escalator));
+    const term = Math.min(10, Math.max(1, Math.round(num(deal.term, cfg.termYears))));
+    // A lower escalator is a price concession: compare the standard fee's escalation over the default term
+    const escDef = Math.max(-1, num(cfg.escalator, 0.05)), T0 = Math.max(1, Math.round(num(cfg.termYears, 3)));
+    const s0 = entryFee !== null ? stepUpYear : 1, exps = []; for (let y = s0; y <= T0; y++) exps.push(y - s0);
+    const gsum = e => exps.reduce((a, k) => a + Math.pow(1 + e, k), 0);
+    const escDisc = exps.length && esc < escDef - 1e-12 ? Math.max(0, 1 - gsum(esc) / gsum(escDef)) : 0;
+    const effDiscount = Math.max(discount, suggested > 0 ? 1 - final / suggested : 0, reference > 0 ? 1 - final / reference : 0, escDisc);
     const bands = cfg.approvalBands.slice().sort((a, b) => a.upTo - b.upTo);
     const band = bands.find(b => effDiscount <= b.upTo + 1e-9) || bands[bands.length - 1];
     const belowFloor = final < floor - 0.005;
-    const top = bands[bands.length - 1].approver;
-    const approver = belowFloor && cfg.belowFloorRule !== 'band' ? (cfg.belowFloorApprover || top) : (effDiscount > 1e-9 ? band.approver : null);
-    const needsApproval = belowFloor || effDiscount > 1e-9;
-    // Contract economics
-    const esc = Math.max(-1, num(deal.escalator, cfg.escalator));
-    const term = Math.min(10, Math.max(1, Math.round(num(deal.term, cfg.termYears))));
+    const top = bands.length - 1, rankOf = name => { const i = bands.findIndex(b => b.approver === name); return i < 0 ? top : i; };
+    const preset = cfg.commissionPresets.find(p => p.id === deal.commission) || cfg.commissionPresets[0];
+    const rate = Math.min(1, Math.max(0, num(deal.commissionRate, preset.rate)));
+    // Approval triggers: discount (bands), shorter term than default (first band), commission above preset (CFO),
+    // custom tier with no floor set (top), below floor (top unless the band rule is chosen)
+    let rank = -1; const triggers = [];
+    if (effDiscount > 1e-9) { rank = Math.max(rank, bands.indexOf(band)); triggers.push('discount'); }
+    if (term < T0) { rank = Math.max(rank, 0); triggers.push('term'); }
+    if (rate > preset.rate + 1e-9) { rank = Math.max(rank, rankOf('CFO')); triggers.push('commission'); }
+    if (tier.floor === null && !(num(deal.customFloor) > 0)) { rank = top; triggers.push('custom'); }
+    if (belowFloor) { rank = cfg.belowFloorRule !== 'band' ? Math.max(rank, cfg.belowFloorApprover ? rankOf(cfg.belowFloorApprover) : top) : Math.max(rank, bands.indexOf(band)); triggers.push('belowFloor'); }
+    const approver = rank >= 0 ? bands[rank].approver : null;
+    const needsApproval = rank >= 0;
     const support = Math.max(0, num(deal.support));
     const downstream = Math.max(0, num(deal.downstream));
     const deploy = Math.max(0, num(deal.deploymentFee));
     const ovY = y => result.years && result.years[y - 1] ? num(result.years[y - 1].overage) : 0;
-    const feeY = y => r2((entryFee !== null && y < stepUpYear ? entryFee : final) * Math.pow(1 + esc, y - 1));
+    const feeY = y => r2(CORE.feeAt(y, entryFee !== null ? entryFee : final, entryFee !== null ? final : null, stepUpYear, esc));
     const acv = r2(feeY(1) + support + downstream + ovY(1));
     let tcv = 0; const billing = [];
     for (let y = 1; y <= term; y++) { const fee = feeY(y); const amt = r2(fee + ovY(y) + support + downstream + (y === 1 ? deploy : 0)); billing.push({ year: y, fee, overage: ovY(y), support, downstream, deploy: y === 1 ? deploy : 0, amount: amt }); tcv += amt; }
     tcv = r2(tcv);
     const delivery = r2(acv * Math.min(1, Math.max(0, num(deal.deliveryPct, cfg.deliveryPct))));
     const gm = acv ? (acv - delivery) / acv : null;
-    const preset = cfg.commissionPresets.find(p => p.id === deal.commission) || cfg.commissionPresets[0];
-    const rate = Math.min(1, Math.max(0, num(deal.commissionRate, preset.rate)));
     // Commission base is set per engagement: software fee only, recurring license revenue
     // (software + overage + downstream), or all contracted revenue (incl. support and one-time fees)
     const basis = deal.commissionBasis || preset.basis || cfg.commissionBasisDefault || 'all';
@@ -85,7 +102,7 @@
     const commissionAnnual = r2(annualBase * rate);
     const customerValue = result.metrics.customerValue;
     return {
-      policy, tier, floor, tierFloor, capture, base, modeled, lowerFee, standard, suggested, reference, ladder, list, discount, effDiscount, final, entryFee, stepUpYear, year1Fee: feeY(1), esc, term, belowFloor, approver, needsApproval,
+      policy, tier, floor, tierFloor, capture, base, modeled, lowerFee, standard, suggested, reference, ladder, list, discount, effDiscount, escDisc, triggers, minEntry, final, entryFee, stepUpYear, year1Fee: feeY(1), esc, term, belowFloor, approver, needsApproval,
       acv, tcv, billing, delivery, gm, commission: { preset, rate, basis, contractedBase, contracted: commissionContracted, collected: commissionCollected, annual: commissionAnnual },
       netContribution: r2(acv - delivery - commissionAnnual),
       valueCaptured: customerValue > 0 ? final / customerValue : null,

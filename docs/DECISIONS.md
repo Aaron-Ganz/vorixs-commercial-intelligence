@@ -77,6 +77,24 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 25 | PE sponsor programs | Hybrid by default: each company pays a year-1 entry fee (lower-policy fee on its own modeled value, rounded), then its cohort fee from year 2. Toggle in Portfolio pricing. Steady-state EBITDA and EV use the cohort fee. |
 | 26 | Infrastructure figures | No real operator figures yet: samples stay illustrative and are labeled as such; revenue per MW uses CBRE H2 2025 ($195.94/kW/month). |
 
+## Decided: 16 Dec 2026 (round 5, after the third team review)
+
+| # | Decision | Choice |
+|---|---|---|
+| 27 | Escalator timing | The standard fee bills exactly as quoted in the step-up year and escalates from the year after (year 3 under the default). Without a step-up, escalation starts in year 2. |
+| 28 | Step-up commitment | Committed, with an exit before the step-up year if the agreed success criteria are not met. |
+| 29 | What approvals measure | Every move against the default-policy price (template tier, default capture, default policy), through the same bands. A lower escalator counts by its discount equivalent over the default term; a term shorter than the default needs at least the first band; commission above the preset goes to the CFO; a custom tier with no floor goes to the top band. The most senior trigger decides. |
+| 30 | Minimum hybrid entry fee | 20% of the tier floor (Pricing settings), rounded to $1,000. |
+| 31 | Prices on the public site | Only the sample deals' proposals. Any other template or cohort reads "Pricing on request"; MSP and critical-infrastructure structures read "Custom pricing". Archetype prices are no longer in the customer bundle. |
+| 32 | Channel terms | Volume discount applies only to customers above the threshold. Commission is paid on the guaranteed minimum plus usage collected. The minimum annual Vorixs revenue is set by Admin or CFO in Pricing settings; a deal can raise it, not lower it. |
+| 33 | Agent-growth tooling | Not budgeted by default; it counts toward EBITDA vs plan only once the customer confirms it. |
+| 34 | Infrastructure license | Licensed in MW tranches. Value from capacity beyond the licensed block is shown separately and not counted; proposal wording: "expansion to be agreed". |
+| 35 | PE step-up timing | Each company steps up 12 months after its own go-live; cohorts carry a go-live program year. |
+| 36 | Agent entitlement terms | Proposed, and confirmed in the evaluation. |
+| 37 | Claims wording | Kept as is. |
+| 38 | Commercial terms on the proposal | Left off: payment, contract and renewal terms read "to be agreed". |
+| — | Proposal validity and Vorixs contact | Not decided (question skipped); nothing shown. |
+
 ## Flagged benchmarks (16 Dec 2026)
 
 - **AWS CloudHSM ($1.60/HSM-hour, Virginia):** not verified; AWS shows CloudHSM rates only in its pricing calculator. Illustrative until confirmed for the region.

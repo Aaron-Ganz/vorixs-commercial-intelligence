@@ -158,18 +158,19 @@
     { id: 'vx-deploy', label: 'Vorixs: remote deployment in hours, one engineer, no new hardware', cls: 'vorixs', note: 'Company-provided product information; subject to deployment-specific validation.' }
   ];
 
-  // Spec §13 — hypothetical archetypes. investment = proposed annual Vorixs investment for demo scenarios.
+  // Spec §13 — hypothetical archetypes. investment = proposed annual Vorixs investment for demo scenarios (deal desk only;
+  // the customer site carries only the proposals for its sample deals, built in build.js).
   const archetypes = {
-    'growth-saas':   { label: 'Growth-stage SaaS', revenue: 25e6,  devices: 250,   agents: 100,  apps: 20,  compute: 500e3, migration: 150e3, altFte: 0.5, investment: 50e3,  breach: 'ibm-us' },
-    'midmarket-saas':{ label: 'Mid-market SaaS', revenue: 100e6, devices: 1000,  agents: 500,  apps: 50,  compute: 2e6,   migration: 500e3, altFte: 1,   investment: 150e3, breach: 'ibm-us' },
-    'ent-software':  { label: 'Enterprise software', revenue: 300e6, devices: 3000,  agents: 2000, apps: 150, compute: 5e6,   migration: 1.5e6, altFte: 2,   investment: 250e3, breach: 'ibm-us' },
-    'ai-native':     { label: 'AI-native platform', revenue: 250e6, devices: 1000,  agents: 5000, apps: 75,  compute: 15e6,  migration: 1e6,   altFte: 3,   investment: 250e3, breach: 'ibm-us' },
-    'health-tech':   { label: 'Healthcare technology', revenue: 250e6, devices: 3000,  agents: 1000, apps: 150, compute: 3e6,   migration: 1.5e6, altFte: 2,   investment: 150e3, breach: 'ibm-health' },
-    'health-svcs':   { label: 'Healthcare services', revenue: 500e6, devices: 5000,  agents: 500,  apps: 200, compute: 2e6,   migration: 2e6,   altFte: 2,   investment: 250e3, breach: 'ibm-health' },
-    'fin-services':  { label: 'Financial services', revenue: 500e6, devices: 4000,  agents: 2000, apps: 250, compute: 5e6,   migration: 3e6,   altFte: 3,   investment: 250e3, breach: 'ibm-us' },
-    'large-ent':     { label: 'Large enterprise', revenue: 1e9,   devices: 10000, agents: 5000, apps: 500, compute: 10e6,  migration: 5e6,   altFte: 5,   investment: 500e3, breach: 'ibm-us' },
-    'crit-infra':    { label: 'Critical infrastructure', revenue: 1e9, devices: 10000, agents: 2000, apps: 300, compute: 100e6, migration: 10e6, altFte: 5, investment: 500e3, breach: 'ibm-us', custom: true },
-    'msp':           { label: 'MSP / MSSP', revenue: 100e6, devices: 1000, agents: 500, apps: 50, compute: 2e6, migration: 500e3, altFte: 1, investment: 150e3, breach: 'ibm-us', custom: true }
+    'growth-saas':   { label: 'Growth-stage SaaS', revenue: 25e6,  devices: 250,   agents: 100,  apps: 20,  compute: 500e3, migration: 150e3, altFte: 0.5, /*@internal*/investment: 50e3,  /*@/internal*/breach: 'ibm-us' },
+    'midmarket-saas':{ label: 'Mid-market SaaS', revenue: 100e6, devices: 1000,  agents: 500,  apps: 50,  compute: 2e6,   migration: 500e3, altFte: 1,   /*@internal*/investment: 150e3, /*@/internal*/breach: 'ibm-us' },
+    'ent-software':  { label: 'Enterprise software', revenue: 300e6, devices: 3000,  agents: 2000, apps: 150, compute: 5e6,   migration: 1.5e6, altFte: 2,   /*@internal*/investment: 250e3, /*@/internal*/breach: 'ibm-us' },
+    'ai-native':     { label: 'AI-native platform', revenue: 250e6, devices: 1000,  agents: 5000, apps: 75,  compute: 15e6,  migration: 1e6,   altFte: 3,   /*@internal*/investment: 250e3, /*@/internal*/breach: 'ibm-us' },
+    'health-tech':   { label: 'Healthcare technology', revenue: 250e6, devices: 3000,  agents: 1000, apps: 150, compute: 3e6,   migration: 1.5e6, altFte: 2,   /*@internal*/investment: 150e3, /*@/internal*/breach: 'ibm-health' },
+    'health-svcs':   { label: 'Healthcare services', revenue: 500e6, devices: 5000,  agents: 500,  apps: 200, compute: 2e6,   migration: 2e6,   altFte: 2,   /*@internal*/investment: 250e3, /*@/internal*/breach: 'ibm-health' },
+    'fin-services':  { label: 'Financial services', revenue: 500e6, devices: 4000,  agents: 2000, apps: 250, compute: 5e6,   migration: 3e6,   altFte: 3,   /*@internal*/investment: 250e3, /*@/internal*/breach: 'ibm-us' },
+    'large-ent':     { label: 'Large enterprise', revenue: 1e9,   devices: 10000, agents: 5000, apps: 500, compute: 10e6,  migration: 5e6,   altFte: 5,   /*@internal*/investment: 500e3, /*@/internal*/breach: 'ibm-us' },
+    'crit-infra':    { label: 'Critical infrastructure', revenue: 1e9, devices: 10000, agents: 2000, apps: 300, compute: 100e6, migration: 10e6, altFte: 5, /*@internal*/investment: 500e3, /*@/internal*/breach: 'ibm-us', custom: true },
+    'msp':           { label: 'MSP / MSSP', revenue: 100e6, devices: 1000, agents: 500, apps: 50, compute: 2e6, migration: 500e3, altFte: 1, /*@internal*/investment: 150e3, /*@/internal*/breach: 'ibm-us', custom: true }
   };
 
   const capabilities = ['Endpoint protection', 'Network security', 'Disk encryption', 'Data-level encryption', 'Encryption in transit', 'Post-quantum cryptographic protection', 'Agent identity', 'Agent authorization', 'Credential management', 'Key management', 'Certificate management', 'Access monitoring', 'Threat detection', 'Incident response', 'Governance and auditability'];

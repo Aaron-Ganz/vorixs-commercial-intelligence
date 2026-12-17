@@ -10,17 +10,63 @@ const read = f => fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\/\*@inclu
 // customer bundle carries only the resulting prices, never the policy inputs.
 function proposals() {
   const C = require('./src/engine/core.js'), K = require('./src/engine/commercial.js'), I = require('./src/data/internal.js'), L = require('./src/data/library.js'), M = require('./src/engine/modes.js'), D = require('./src/data/demos.js');
-  const out = { archetypes: {}, infra: {} };
+  const out = { demos: {}, portfolios: {}, infra: {} };
   const deal = tier => ({ policy: I.pricingPolicy, tier, refTier: tier, capture: I.defaultCapture, refCapture: I.defaultCapture, discount: 0, escalator: I.escalator, term: I.termYears, commission: 'direct' });
-  for (const a of Object.keys(L.archetypes)) {
-    const p = K.price(C.run(C.fromArchetype(a, 'base')), deal(I.archetypeTier[a] || 'enterprise'), I);
-    out.archetypes[a] = { annualFee: p.year1Fee, stepUpFee: p.entryFee !== null ? p.final : null, stepUpYear: p.stepUpYear, escalator: p.esc };
+  const sched = p => ({ annualFee: p.year1Fee, stepUpFee: p.entryFee !== null ? p.final : null, stepUpYear: p.stepUpYear, escalator: p.esc });
+  // Sample enterprise deals: the deal's own proposal, keyed by sample and tied to its template
+  for (const d of D.enterprise) out.demos[d.id] = Object.assign({ archetype: d.archetype }, sched(K.price(C.run(C.fromArchetype(d.archetype, 'base')), deal(I.archetypeTier[d.archetype] || 'enterprise'), I)));
+  // Sample portfolios: per-company fee and hybrid entry fee for each sample cohort, as the deal desk computes them
+  for (const pf of D.portfolios) {
+    const r = C.portfolio({ caseId: 'base', cohorts: JSON.parse(JSON.stringify(pf.cohorts)), commercialization: pf.commercialization, multiple: 12, budgetDefault: 'planned', realizationY1: 0.5, escalator: I.escalator });
+    out.portfolios[pf.id] = {};
+    pf.cohorts.forEach((c, k) => {
+      const inv = L.archetypes[c.archetype].investment, tier = I.tiers.find(t => t.id === I.archetypeTier[c.archetype]);
+      out.portfolios[pf.id][c.id] = { archetype: c.archetype, investment: inv, entryFee: Math.min(K.entryFeeFor(r.cohorts[k].modeled, I, tier && tier.floor), inv) };
+    });
   }
   for (const x of D.infra) {
     const r = M.infra(x.s); const p = K.price({ allLines: r.lines, metrics: { customerValue: r.metrics.annualValue } }, deal('crit-infra'), I);
-    out.infra[x.id] = { annualFee: p.year1Fee, stepUpFee: p.entryFee !== null ? p.final : null, stepUpYear: p.stepUpYear, escalator: p.esc };
+    out.infra[x.id] = sched(p);
   }
   return out;
+}
+// Customer bundle: remove every code comment (notes, names, review markers) without touching strings,
+// template literals or regular expressions. A small scanner, so the build needs no dependencies.
+function stripComments(src) {
+  let out = '', i = 0, last = '';
+  const n = src.length, tpl = [];          // tpl: brace depth per open template-literal substitution
+  const KW = /(?:^|[^\w$])(return|typeof|case|do|else|in|of|new|delete|void|throw|instanceof|yield|await)$/;
+  const regexOK = () => {                 // a slash starts a regex unless it follows a value: name, number, ) ] }
+    let k = out.length - 1; while (k >= 0 && /\s/.test(out[k])) k--; if (k < 0) return true;
+    const ch = out[k]; if (/[)\]}]/.test(ch)) return false; if (!/[\w$]/.test(ch)) return true;
+    return KW.test(out.slice(Math.max(0, k - 12), k + 1));
+  };
+  const readTemplate = () => {             // at a backtick or after a closing substitution brace
+    while (i < n) {
+      const c = src[i];
+      if (c === '\\') { out += c + src[i + 1]; i += 2; continue; }
+      if (c === '`') { out += c; i++; return; }
+      if (c === '$' && src[i + 1] === '{') { out += '${'; i += 2; tpl.push(0); return; }
+      out += c; i++;
+    }
+  };
+  while (i < n) {
+    const c = src[i], d = src[i + 1];
+    if (c === '/' && d === '/') { while (i < n && src[i] !== '\n') i++; continue; }
+    if (c === '/' && d === '*') { const j = src.indexOf('*/', i + 2); i = j < 0 ? n : j + 2; if (!/\s$/.test(out)) out += ' '; continue; }
+    if (c === '"' || c === "'") { let j = i + 1; while (j < n && src[j] !== c) { if (src[j] === '\\') j++; j++; } out += src.slice(i, j + 1); i = j + 1; continue; }
+    if (c === '`') { out += c; i++; readTemplate(); continue; }
+    if (tpl.length && c === '{') { tpl[tpl.length - 1]++; out += c; i++; continue; }
+    if (tpl.length && c === '}') { if (tpl[tpl.length - 1] === 0) { tpl.pop(); out += c; i++; readTemplate(); continue; } tpl[tpl.length - 1]--; out += c; i++; continue; }
+    if (c === '/' && regexOK()) {
+      let j = i + 1, cls = false;
+      while (j < n) { const e = src[j]; if (e === '\\') { j += 2; continue; } if (e === '[') cls = true; else if (e === ']') cls = false; else if (e === '/' && !cls) break; else if (e === '\n') break; j++; }
+      j++; while (j < n && /[a-z]/i.test(src[j])) j++;
+      out += src.slice(i, j); i = j; continue;
+    }
+    out += c; i++;
+  }
+  return out.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n');
 }
 function strip(text, target) {
   const other = target === 'internal' ? 'customer' : 'internal';
@@ -33,13 +79,13 @@ function strip(text, target) {
 for (const t of ['internal', 'customer']) {
   const dir = path.join(OUT, t); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'index.html'), strip(read('index.html'), t));
-  for (const f of files[t]) { let txt = strip(read(f), t); if (f === 'data/demos.js') txt += '\n(function (r) { var d = typeof module === "object" && module.exports ? module.exports : r.VXDemos; if (d) d.proposals = ' + JSON.stringify(proposals()) + '; })(this);\n'; if (t === 'customer') txt = txt.replace(/\/\*[\s\S]*?\*\//g, ''); fs.writeFileSync(path.join(dir, path.basename(f)), txt); }
+  for (const f of files[t]) { let txt = strip(read(f), t); if (t === 'customer') txt = stripComments(txt); if (f === 'data/demos.js') txt += '\n(function (r) { var d = typeof module === "object" && module.exports ? module.exports : r.VXDemos; if (d) d.proposals = ' + JSON.stringify(proposals()) + '; })(this);\n'; if (t === 'customer') txt = txt.replace(/\/\*[\s\S]*?\*\//g, ''); fs.writeFileSync(path.join(dir, path.basename(f)), txt); }
 }
 // The internal app previews exactly what the customer sees by loading the customer build in a frame.
 fs.mkdirSync(path.join(OUT, 'internal', 'customer'), { recursive: true });
 for (const f of fs.readdirSync(path.join(OUT, 'customer'))) fs.copyFileSync(path.join(OUT, 'customer', f), path.join(OUT, 'internal', 'customer', f));
 // Leak check: internal identifiers and data must not appear anywhere in the customer bundle
-const banned = ['VXInternal', 'VXCommercial', 'commissionPresets', 'approvalBands', 'belowFloor', 'S.deal', 'S.cfg', 'Universal Enterprise', 'Strategic Portfolio', 'valueCaptured', 'pricingBaseTiers', 'archetypeTier', 'Commission', 'Approval', 'REVIEW', 'floor', 'capture', 'commission', 'pricing base', 'TA Associates', 'LLR Partners', '@internal', '@customer', '__BUILD__'];
+const banned = ['Titan', 'Aaron', 'LLR', 'VXInternal', 'VXCommercial', 'commissionPresets', 'approvalBands', 'belowFloor', 'S.deal', 'S.cfg', 'Universal Enterprise', 'Strategic Portfolio', 'valueCaptured', 'pricingBaseTiers', 'archetypeTier', 'Commission', 'Approval', 'REVIEW', 'floor', 'capture', 'commission', 'pricing base', 'TA Associates', 'LLR Partners', '@internal', '@customer', '__BUILD__'];
 const cdir = path.join(OUT, 'customer'); let leaks = [];
 for (const f of fs.readdirSync(cdir)) { const txt = fs.readFileSync(path.join(cdir, f), 'utf8').replace(/Math\.floor/g, ''); banned.forEach(b => { if (txt.includes(b)) leaks.push(f + ': ' + b); }); }
 const idir = path.join(OUT, 'internal');

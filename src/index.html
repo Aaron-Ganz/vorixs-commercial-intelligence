@@ -60,7 +60,34 @@ html{scroll-padding-top:96px}.sr{position:absolute;width:1px;height:1px;overflow
 .cv-for{font:500 22px/1.3 var(--sans);color:#E6ECFB;margin:0}
 .cv-foot{font:500 12px/1.4 var(--sans);color:#B8CEF5;margin:0}
 #print-deck{display:none}
-@media print{body>*:not(#print-deck){display:none!important}#print-deck{display:block!important}#print-deck .page{box-shadow:none;break-after:page;transform:none!important}@page{size:13.333in 7.5in;margin:0}}
+.doc li,.doc p,.doc td{overflow-wrap:anywhere}
+/* Phones: the deck reflows into a readable scrolling page instead of a scaled 16:9 slide */
+.deck.flow{display:block;overflow-y:auto;padding:12px;-webkit-overflow-scrolling:touch}
+.deck.flow .page{width:auto;height:auto;min-height:0;transform:none!important;box-shadow:0 6px 18px rgba(16,27,48,.16)}
+.deck.flow .page .ph{height:auto;min-height:44px;padding:8px 16px;gap:14px}.deck.flow .page .ph span{font-size:9px;letter-spacing:.1em;text-align:right;line-height:1.3}
+.deck.flow .page .pb{padding:18px 16px 12px}
+.deck.flow .page h2{font-size:23px;margin-bottom:14px}
+.deck.flow .page .cols,.deck.flow .page .cols.wide{grid-template-columns:minmax(0,1fr);gap:18px}
+.deck.flow .page .figs{grid-template-columns:minmax(0,1fr)}
+.deck.flow .page .figs b{font-size:24px}
+.deck.flow .page .pths{grid-template-columns:minmax(0,1fr)}
+.deck.flow .page .pf{height:auto;padding:10px 16px;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.4}
+.deck.flow .page .scroll,.deck.flow .page .pc{overflow-x:auto}
+.deck.flow .page svg{max-width:100%;height:auto}
+.deck.flow .page.cover{min-height:70vh}
+.deck.flow .page.cover .cv-in{padding:28px 20px}
+.deck.flow .page.cover h1{font-size:34px}
+@media(max-width:700px){
+  #pres .pres-foot{display:grid;grid-template-columns:auto minmax(0,1fr);padding:8px 10px;gap:8px}
+  #pres .pres-foot .dots{grid-column:1/-1;grid-row:1;justify-content:center}
+  #pres .pres-foot .dots i{width:16px}
+  #pres .pres-foot #pres-prev{grid-row:2;grid-column:1;align-self:start}
+  #pres .pres-foot>div:last-child{grid-row:2;grid-column:2;justify-content:flex-end!important;gap:6px!important}
+  #pres .pres-foot .btn{padding:0 10px;font-size:13px}
+  #pres .pres-foot .btn{min-height:40px;padding:0 12px}
+}
+@media(pointer:coarse),(max-width:700px){input[type=checkbox]{min-width:24px;min-height:24px}#main .btn,#main select,#main input:not([type=checkbox]){min-height:32px}}
+@media print{body.pdeck>*:not(#print-deck){display:none!important}body.pdeck #print-deck{display:block!important}#print-deck .page{box-shadow:none;break-after:page;transform:none!important;page:deck}@page deck{size:13.333in 7.5in;margin:0}}
 #pv{position:fixed;inset:0;z-index:60;background:#101B30;display:flex;flex-direction:column}
 #pv .pv-bar{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:10px 18px;background:#fff;border-bottom:3px solid var(--cobalt)}
 #pv .pv-bar b{display:block;font-size:14px;color:var(--cobalt)}#pv .pv-bar span{font-size:12.5px;color:var(--ink2)}

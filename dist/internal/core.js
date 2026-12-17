@@ -138,7 +138,7 @@
       const residual = r2(alt * (1 - c01(a.avoidable)));
       const escF = Math.pow(1 + Math.max(-1, num(escalator)), y - 1);
       const over = scope && scope.included !== null ? r2(Math.max(0, pop - scope.included) * scope.overage * escF) : 0;
-      const license = r2((stepFee !== null && stepFee !== undefined && y >= (stepYear || 2) ? pos(stepFee) : pos(fee)) * escF + over);
+      const license = r2(feeAt(y, pos(fee), stepFee === null || stepFee === undefined ? null : pos(stepFee), stepYear || 2, Math.max(-1, num(escalator))) + over);
       rows.push({ year: y, agents: Math.round(pop), pop, perAgent, negotiated, alt, residual, license, overage: over, vorixs: r2(license + residual), avoided: r2(alt - residual), net: r2(alt - license - residual) });
     }
     let cum = 0; rows.forEach(r => { cum = r2(cum + r.net); r.cumNet = cum; });
@@ -199,6 +199,14 @@
     return { rows, y1: rows[0], unitContribution: r2(unit), conf: d.conf };
   }
 
+  // Fee in year y (decided 16 Dec): a year-1 entry fee stays flat until the step-up; the standard fee
+  // bills exactly as quoted in the step-up year and escalates from the following year. Without a
+  // step-up, the fee escalates from year 2 as before.
+  function feeAt(y, fee1, stepFee, stepYear, esc) {
+    if (stepFee !== null && stepFee !== undefined) return y < stepYear ? fee1 : stepFee * Math.pow(1 + esc, y - stepYear);
+    return fee1 * Math.pow(1 + esc, y - 1);
+  }
+
   /* ---------- Consolidation ---------- */
   function run(sIn, opt = {}) {
     const s = clone(sIn);
@@ -208,7 +216,6 @@
     const fee1 = pos(inv.annualFee);
     const stepFee = inv.stepUpFee === null || inv.stepUpFee === undefined || inv.stepUpFee === '' ? null : pos(inv.stepUpFee);
     const stepYear = Math.max(2, Math.round(num(inv.stepUpYear, 2)));
-    const feeBase = y => stepFee !== null && y >= stepYear ? stepFee : fee1;
     const esc = Math.max(-1, num(inv.escalator));
     const implementation = r2(pos(inv.implHours) * pos(inv.implRate) + pos(inv.deploymentFee));
     const scope = { included: inv.agentsIncluded === null || inv.agentsIncluded === undefined || inv.agentsIncluded === '' ? null : pos(inv.agentsIncluded), overage: pos(inv.overage) };
@@ -252,7 +259,7 @@
     lines.forEach(l => {
       let d = false;
       if (bdef === 'all') d = true;
-      else if (bdef === 'planned') { const t = toolOf(l.id); d = (t && (t.status === 'avoid' || t.status === 'retire')) || l.id === 'admin' || l.id === 'contribution'; }
+      else if (bdef === 'planned') { const t = toolOf(l.id); d = (t && !t.derived && (t.status === 'avoid' || t.status === 'retire')) || l.id === 'admin' || l.id === 'contribution'; } /* agent-growth tooling is budgeted only once confirmed (decided 16 Dec) */
       else { const t = toolOf(l.id); d = (t && t.status === 'retire') || l.id === 'admin' || l.id === 'contribution'; }
       l.budgeted = l.id === 'contribution' ? true : (bo[l.id] === undefined ? d : !!bo[l.id]);
     });
@@ -290,7 +297,7 @@
       const grossB = r2((bud('compute') ? compute_ : 0) + (bud('fte') ? fte_ : 0) + (bud('tool-agent-model') ? agent_ : 0) + toolB_ + (bud('admin') ? admin_ : 0));
       const contrib = distY && keep('contribution') ? distY.rows[y - 1].contribution : 0;
       const one = y === timingYear ? oneTime : 0;
-      const fee = r2(feeBase(y) * Math.pow(1 + esc, y - 1));
+      const fee = r2(feeAt(y, fee1, stepFee, stepYear, esc));
       const over = overageY(y);
       const invest = r2(fee + over + support + (y === 1 ? implementation : 0));
       const riskB = s.modules.risk ? rk.benefit : 0;
@@ -416,8 +423,10 @@
     const base = run(s).metrics[metric];
     return specs.map(sp => {
       const v0 = get(s, sp.path);
-      const lo = run(set(clone(s), sp.path, sp.lo(v0))).metrics[metric];
-      const hi = run(set(clone(s), sp.path, sp.hi(v0))).metrics[metric];
+      // sp.also: further paths moved by the same factor (e.g. the license sensitivity moves the step-up fee too)
+      const app = f => (sp.also || []).reduce((y, p) => { const w = get(s, p); return w === null || w === undefined || w === '' ? y : set(y, p, f(num(w))); }, set(clone(s), sp.path, f(v0)));
+      const lo = run(app(sp.lo)).metrics[metric];
+      const hi = run(app(sp.hi)).metrics[metric];
       return { label: sp.label, path: sp.path, base, lo, hi, spread: Math.abs(hi - lo) };
     }).sort((a, b) => b.spread - a.spread);
   }
@@ -445,13 +454,15 @@
       // Hybrid portfolio programs (decided 16 Dec): year-1 entry fee per company, stepping up to the cohort fee
       if (p.hybrid && has0(c.entryFee) && pos(c.entryFee) < s.investment.annualFee) { s.investment.stepUpFee = s.investment.annualFee; s.investment.annualFee = pos(c.entryFee); s.investment.stepUpYear = Math.max(2, Math.round(num(p.stepUpYear, 2))); }
       const r = run(s), m = r.metrics;
+      const g = Math.min(5, Math.max(1, Math.round(num(c.goLive, 1))));   /* program year this company goes live */
+      const inProg = k => r.years.slice(0, Math.max(0, k - (g - 1)));       /* company years that fall in program years 1..k */
       const eb = p.evBasis === 'y3' ? num(m.ebitdaY3) : p.evBasis === 'y5' ? num(m.ebitdaY5) : m.ebitda;
       return { id: c.id, label: c.label || LIB.archetypes[c.archetype].label, archetype: c.archetype, count: num(c.count), participating: c.participating, n, revenuePerCo: m.revenue, scaledRatio: m.revenue / arev,
-        perCo: m, investment: has0(s.investment.stepUpFee) ? s.investment.stepUpFee : s.investment.annualFee, entryFee: has0(s.investment.stepUpFee) ? s.investment.annualFee : null, feeY1: r2(r.years[0].fee * n), modeled: r2(sum(r.allLines.filter(l => l.group !== 'Released capacity').map(l => l.annual))), multiple: s.finance.multiple,
-        gross: r2(m.annualGross * n), oneTime: r2(m.oneTime * n), fee: r2(m.annualInvestment * n), ebitda: r2(eb * n), ev: r2(eb * pos(s.finance.multiple) * n), revenue: r2(m.revenue * n), recurring3: r2(m.threeYearRecurring * n),
-        three: r2(m.threeYear * n), five: r2(num(m.fiveYear) * n), risk: r2(m.riskBenefit * n), pos: m.ebitda >= 0, avoidedFuture: r2(m.avoidedFuture * n), ebitdaVsAlt: r2(m.ebitdaVsAlt * n),
+        perCo: m, investment: has0(s.investment.stepUpFee) ? s.investment.stepUpFee : s.investment.annualFee, entryFee: has0(s.investment.stepUpFee) ? s.investment.annualFee : null, feeY1: g === 1 ? r2(r.years[0].fee * n) : 0, goLive: g, modeled: r2(sum(r.allLines.filter(l => l.group !== 'Released capacity').map(l => l.annual))), multiple: s.finance.multiple,
+        gross: r2(m.annualGross * n), oneTime: r2(m.oneTime * n), fee: r2(m.annualInvestment * n), ebitda: r2(eb * n), ev: r2(eb * pos(s.finance.multiple) * n), revenue: r2(m.revenue * n), recurring3: r2(sum(inProg(3).map(y => y.net - y.oneTime)) * n),
+        three: r2(sum(inProg(3).map(y => y.net)) * n), five: r2(sum(inProg(5).map(y => y.net)) * n), risk: r2(m.riskBenefit * n), pos: m.ebitda >= 0, avoidedFuture: r2(m.avoidedFuture * n), ebitdaVsAlt: r2(m.ebitdaVsAlt * n),
         pathB: r2(r.paths.B.incremental * n), pathC: r2(r.paths.C.incremental * n), oneB: r2(r.paths.B.oneTime * n), oneC: r2(r.paths.C.oneTime * n),
-        curve: r.curve ? r.curve.slice(0, 5).map(x => ({ agents: x.pop * n, perAgent: x.perAgent * n, alt: x.alt * n, vorixs: x.vorixs * n, net: x.net * n })) : null };
+        curve: r.curve ? [0, 1, 2, 3, 4].map(i => { const x = r.curve[i - (g - 1)]; return x ? { agents: x.pop * n, perAgent: x.perAgent * n, alt: x.alt * n, vorixs: x.vorixs * n, net: x.net * n } : { agents: 0, perAgent: 0, alt: 0, vorixs: 0, net: 0 }; }) : null };
     });
     const cm = p.commercialization || {};
     const partCos = sum(cohorts.map(c => c.n));
@@ -479,5 +490,5 @@
     };
   }
 
-  return { r2, num, clone, CONF_ORDER, OVERLAP_SETS, fromArchetype, defaultMigrationItems, migration, compute, agentCurve, secops, risk, distribution, run, sensitivity, portfolio, lowestConf, deepMerge };
+  return { feeAt, r2, num, clone, CONF_ORDER, OVERLAP_SETS, fromArchetype, defaultMigrationItems, migration, compute, agentCurve, secops, risk, distribution, run, sensitivity, portfolio, lowestConf, deepMerge };
 });

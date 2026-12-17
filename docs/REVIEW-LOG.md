@@ -44,3 +44,27 @@ Verification after the fixes: 57 engine tests; 4,000 random scenarios + 400 port
 ## Planned next (P1/P2)
 
 Infrastructure and Channel modes; compute methods C and D; pooled and sponsor-only licensing math; per-company deployment timing, acquisitions and divestitures; capability comparison matrix in the interface; frozen customer share links and roles (Supabase); server-side PDF export; decimal.js in the production engine.
+
+
+# Round 3: five-reviewer audit, 16 Dec 2026
+
+Five reviewers (engineering, finance, buyer, domain, sales) logged about 145 findings against the six-audience release. Their logs are in `docs/review/round3/`. Aaron answered the open questions in the review cards; decisions 27–38 in `DECISIONS.md`.
+
+| Theme | Findings | Fix |
+|---|---|---|
+| **EBITDA and EV before budget confirmation** (blocker) | BUY-01, DOM-01, FIN-01, ENG-01, ENG-02, SAL-01 | One rule for every output that leaves Vorixs (deck, print, summary, CSV, customer site): pending until the customer confirms budget. Reconciliations, the cohort chart and sign colours are hidden while pending; the chart shows net benefit vs alternative instead. The sponsor's budget control moved from the enterprise page to Sponsor discovery. |
+| **Downloads on the public site** | BUY-02, ENG-03 | Browser downloads when the Claude host is not present. |
+| **Printing** | Blank pages, stale deck | Deck printing is scoped to the deck and rebuilt each time. |
+| **Wording** | BUY-06, BUY-23, FIN-26, payback findings | No "plus avoided future spend" double count; multiple shown as 12x; payback names its basis everywhere; "risk-free" removed; implementation time labelled as the customer's; infra "billable revenue if all resold". |
+| **Customer-side price changes** | ENG-06 | PE per-company fees and infra tenant wholesale are locked behind Adjust, which marks outputs as not a Vorixs proposal. |
+| **Price book** | Decision 31 | Archetype prices removed from the customer bundle; code comments stripped from it; leak check extended (Titan, Aaron, LLR). |
+| **Approvals** | Approval key, PE escalator, audit message, $0 channel quote | Approval keys include entry fee, floor, triggers and (PE) escalator, hybrid and go-live; reset messages say what happened; $0 channel revenue needs approval under the minimum rule. |
+| **Saved state** | ENG-04 | State v3 migration lays saved values over a fresh template and fills new settings from defaults. |
+| **Edits kept** | Audience and case switches | Typed figures and customer-stated growth survive audience and case switches. |
+| **Infrastructure** | Methods A/C, landlord share, 0 MW, eligible spend | Compute evidence defaults to Illustrative with a selector; a blank landlord share counts no tenant compute; licensed MW block; eligible spend labelled operator-paid. |
+| **Consistency** | Analysis ID, license sensitivity | Analysis IDs hash customer-facing inputs only (deal desk, Customer view and site agree); the license sensitivity moves the step-up fee too. |
+| **Phones** | Responsive sweep | The deck reflows into a readable column below 700px; footer, header and tap targets (24px minimum) fixed; long source links wrap. Sweep: no horizontal scroll at 1440, 1280, 768, 390 or 360px, in either build. |
+
+Verification: 82 engine tests; 3,000 scenarios + 300 portfolios matched against the exact-decimal reference (updated for decisions 27, 29, 30 and 33); 60+ database access checks; browser regression and a responsive sweep of every audience and page in both builds with no script errors.
+
+Still open: proposal validity and contact (decision skipped); the CFO to confirm the 10% / 20% bands and the below-floor rule; whether the policy price should be anchored to the Base case (today it follows the case on screen); the Supabase hardening migration (prepared, not applied).

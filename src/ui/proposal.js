@@ -2,11 +2,14 @@
    Fixed 16:9 pages (1280 × 720) scaled to the screen, one narrative per audience. Prints one page per sheet
    and downloads as a self-contained file. Never shows floors, capture, commissions, approvals or margins. */
 function hash36(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36).toUpperCase().padStart(7, '0').slice(-7); }
-function analysisId() { const o = { m: S.mode, a: audOf(), e: S.mode === 'enterprise' ? S.ent : S.mode === 'pe' ? S.pf.cohorts : S.mode === 'infra' ? S.inf.s : S.ch.c, d: S.display }; return 'VX-' + hash36(JSON.stringify(o)); }
+// The analysis ID hashes only the customer-facing inputs, so the deal desk, its Customer view and the customer
+// site give the same ID for the same scenario (view state, approvals and edit tracking are left out).
+const ID_SKIP = new Set(['proposal', 'investmentUnlocked', 'showEvEarly', 'budgetConfirmed', 'userSet', 'edited', 'por', 'unlocked', 'approval', 'note', 'sponsor']);
+function analysisId() { const o = { m: S.mode, a: audOf(), e: S.mode === 'enterprise' ? S.ent : S.mode === 'pe' ? S.pf.cohorts : S.mode === 'infra' ? S.inf.s : S.ch.c, d: S.display }; return 'VX-' + hash36(JSON.stringify(o, (k, v) => ID_SKIP.has(k) ? undefined : v)); }
 const today = () => new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 function stamp() { return `Analysis ${analysisId()} · Assumptions library ${L.version} · ${today()}`; }
 function custName() { return S.mode === 'enterprise' ? (S.ent.customer.name || 'Your organization') : S.mode === 'pe' ? (S.pf.sponsor || S.pf.label) : S.mode === 'infra' ? S.inf.customer.name : S.ch.customer.name; }
-function viewerAdjusted() { return !INTERNAL && ((S.mode === 'enterprise' && S.ent.investmentUnlocked) || (S.mode === 'infra' && S.inf.unlocked) || (S.mode === 'channel' && S.ch.unlocked)); }
+function viewerAdjusted() { return !INTERNAL && ((S.mode === 'enterprise' && S.ent.investmentUnlocked) || (S.mode === 'pe' && S.pf.unlocked) || (S.mode === 'infra' && S.inf.unlocked) || (S.mode === 'channel' && S.ch.unlocked)); }
 
 const figs = items => `<div class="figs">${items.map(([l, v, sub, cls]) => `<div><span class="lab">${esc(l)}</span><b class="${cls || (typeof v === 'number' ? (v > 0 ? 'pos' : sgn(v)) : '')}">${esc(typeof v === 'number' ? money(v) : v)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`).join('')}</div>`;
 const bullets = xs => `<ul class="bul">${xs.filter(Boolean).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -20,7 +23,7 @@ function slCover() {
 function slExec() {
   const a = audOf();
   if (S.mode === 'pe') {
-    const t = R.totals, ev = evShow();
+    const t = R.totals, ev = evOut();
     return { kick: 'Executive summary', head: ev ? `${money(t.ebitda)} of net annual EBITDA and ${money(t.ev)} of potential enterprise value across ${int(t.companies)} companies.` : `${money(t.netVsAlt)} a year of net benefit across ${int(t.companies)} portfolio companies.`,
       body: two(figs([[ev ? 'Net annual EBITDA vs plan' : 'Net annual benefit vs alternative', ev ? t.ebitda : t.netVsAlt], ['Potential enterprise value', ev ? t.ev : EV_PENDING, ev ? '' : 'Shown once budgets are confirmed', ev ? '' : 'mut'], ['Avoided future spend (not capitalized)', t.avoidedFuture], ['Annual Vorixs investment', t.fee, '', 'ink']]),
         `<p class="lab">What we propose</p>${bullets([`Preferred portfolio access for ${int(t.companies)} participating companies`, t.feeY1 < t.fee ? `${money(t.feeY1)} in year 1 (entry fees), then ${money(t.fee)} a year` : `${money(t.fee)} a year in total Vorixs investment`, R.comm ? `Portfolio commercialization: ${money(t.arr)} of incremental customer-facing ARR` : '', 'A 30-day evaluation at up to three portfolio companies before rollout'])}`) };
@@ -38,18 +41,18 @@ function slExec() {
         `<p class="lab">What we propose</p>${bullets([channelTermsTable()[0][1], C.num(S.ch.c.minCommit) ? 'Minimum annual commitment of ' + money(S.ch.c.minCommit) : 'No minimum commitment', 'Partner sets end-customer prices and keeps its customer revenue', 'A pilot cohort to confirm adoption, pricing and delivery cost'])}`) };
   }
   const m = R.metrics;
-  if (a === 'smb') return { kick: 'At a glance', head: m.paybackMonths ? `Vorixs pays for itself in ${m.paybackMonths} months, then saves ${money(C.r2(m.annualNet / 12))} a month.` : `Vorixs is modeled at ${money(m.annualNet)} a year of net benefit.`,
-    body: two(figs([['Payback', m.paybackMonths ? m.paybackMonths + ' months' : 'Not reached', '', 'pos'], ['Net benefit per month', C.r2(m.annualNet / 12)], ['Year-1 net cash', m.firstYear], ['Three-year net', m.threeYear]]), `<p class="lab">What you get</p>${bullets(['Post-quantum protection for your data and AI agents', 'No new hardware; remote deployment in hours', feeWords(), 'A 30-day evaluation before the step-up'])}`) };
-  if (a === 'pe_company') { const ev = evShow(); return { kick: 'Executive summary', head: ev ? `${money(m.ebitda)} of net annual EBITDA against plan: ${bps(m.marginBps)} of margin and ${money(m.ev)} of potential enterprise value.` : `${money(m.annualNet)} a year of net benefit, plus ${money(m.avoidedFuture)} of avoided future spend.`,
+  if (a === 'smb') return { kick: 'At a glance', head: m.paybackMonths ? `Counting one-time savings, Vorixs pays for itself in ${m.paybackMonths} months, then saves ${money(C.r2(m.annualNet / 12))} a month.` : `Vorixs is modeled at ${money(m.annualNet)} a year of net benefit.`,
+    body: two(figs([['Payback incl. one-time', m.paybackMonths ? m.paybackMonths + ' months' : 'Not reached', m.paybackRecurring !== m.paybackMonths ? 'Recurring only: ' + (m.paybackRecurring ? m.paybackRecurring + ' months' : 'not reached') : '', 'pos'], ['Net benefit per month', C.r2(m.annualNet / 12)], ['Year-1 net cash', m.firstYear], ['Three-year net', m.threeYear]]), `<p class="lab">What you get</p>${bullets(['Post-quantum protection for your data and AI agents', 'No new hardware; remote deployment in hours', feeWords(), 'A 30-day evaluation before the step-up'])}`) };
+  if (a === 'pe_company') { const ev = evOut(); return { kick: 'Executive summary', head: ev ? `${money(m.ebitda)} of net annual EBITDA against plan: ${bps(m.marginBps)} of margin and ${money(m.ev)} of potential enterprise value.` : `${money(m.annualNet)} a year of net benefit, of which ${money(m.avoidedFuture)} is avoided future spend not yet in budget.`,
     body: two(figs([[ev ? 'EBITDA vs plan' : 'Net benefit vs alternative', ev ? m.ebitda : m.annualNet], ['Potential enterprise value', ev ? m.ev : EV_PENDING, ev ? 'At ' + S.ent.finance.multiple + 'x' : 'Shown once budgets are confirmed', ev ? '' : 'mut'], ['Avoided future spend', m.avoidedFuture, 'Not capitalized'], ['Annual Vorixs investment', m.annualInvestment, '', 'ink']]), `<p class="lab">What we propose</p>${bullets([(S.ent.scope && S.ent.scope.label) || 'Vorixs license', feeWords(), 'Budget confirmation in discovery, then EBITDA against plan', 'A 30-day evaluation before the step-up'])}`) }; }
   return { kick: 'Executive summary', head: `Vorixs avoids ${money(m.annualGross)} a year of incremental security spend for a ${money(m.annualInvestment)} annual investment.`,
     body: two(figs([['Annual net customer benefit', m.annualNet], ['One-time avoided expenditure', m.oneTime, 'Separate; not recurring'], ['Three-year net impact', m.threeYear], ['Customer retains', shareTxt(m), 'Of modeled annual value', 'pos']]), `<p class="lab">What we propose</p>${bullets([(S.ent.scope && S.ent.scope.label) || 'Vorixs license', feeWords(), 'Universal coverage within the agreed scope unless agreed otherwise', 'A 30-day technical evaluation with agreed success criteria'])}`) };
 }
 function slValue() {
-  if (S.mode === 'pe') { const t = R.totals; return { kick: 'Portfolio value creation', head: `Value by cohort across ${int(t.companies)} participating companies.`, body: two(figs([['Total annual gross savings', t.gross], ['Incremental contribution profit', t.contribution], ['One-time avoided', t.oneTime, 'Not capitalized'], ['EBITDA margin improvement', evShow() ? bps(t.marginBps) : 'Pending', '', 'ink']]), V.hbars(R.cohorts.filter(c => c.n).map(c => ({ label: c.label, note: c.n + ' × ' + money(c.perCo.annualGross) + ' savings', value: evShow() ? c.ebitda : C.r2(c.perCo.ebitdaVsAlt * c.n) }))) + `<p class="note">${evShow() ? 'Cohort EBITDA against plan.' : 'Cohort net benefit vs alternative; EBITDA against plan shows once budgets are confirmed.'}</p>`) }; }
+  if (S.mode === 'pe') { const t = R.totals; return { kick: 'Portfolio value creation', head: `Value by cohort across ${int(t.companies)} participating companies.`, body: two(figs([['Total annual gross savings', t.gross], ['Incremental contribution profit', t.contribution], ['One-time avoided', t.oneTime, 'Not capitalized'], ['EBITDA margin improvement', evOut() ? bps(t.marginBps) : 'Pending', '', 'ink']]), V.hbars(R.cohorts.filter(c => c.n).map(c => ({ label: c.label, note: c.n + ' × ' + money(c.perCo.annualGross) + ' savings', value: evOut() ? c.ebitda : C.r2(c.perCo.ebitdaVsAlt * c.n) }))) + `<p class="note">${evOut() ? 'Cohort EBITDA against plan.' : 'Cohort net benefit vs alternative; EBITDA against plan shows once budgets are confirmed.'}</p>`) }; }
   const lines = R.lines.filter(l => l.annual);
   const bars = V.hbars(lines.map(l => ({ label: l.label, note: CONF[l.conf], value: l.annual })));
-  if (S.mode === 'infra') { const m = R.metrics; return { kick: 'Capital efficiency', head: `${(m.recoveredMW || 0).toFixed(2)} MW of usable capacity returned, worth ${money(m.revenueUnlocked)} a year in billable revenue.`, body: two(figs([['Recovered capacity', (m.recoveredMW || 0).toFixed(2) + ' MW', '', 'pos'], ['Revenue capacity unlocked', m.revenueUnlocked], [m.capexEquivalent !== null ? 'Build-cost equivalent' : 'Contribution if all resold', m.capexEquivalent !== null ? m.capexEquivalent : m.capacityFull], ['Share resold vs kept as savings', pct(S.inf.s.monetizeShare) + ' / ' + pct(1 - C.num(S.inf.s.monetizeShare)), 'Counted once', 'ink']]), bars) }; }
+  if (S.mode === 'infra') { const m = R.metrics; return { kick: 'Capital efficiency', head: `${(m.recoveredMW || 0).toFixed(2)} MW of usable capacity returned: up to ${money(m.revenueUnlocked)} a year of billable revenue if all of it is resold. The model counts ${pct(S.inf.s.monetizeShare)} resold.`, body: two(figs([['Recovered capacity', (m.recoveredMW || 0).toFixed(2) + ' MW', '', 'pos'], ['Billable revenue if all resold', m.revenueUnlocked, 'Model counts ' + money(m.resoldRevenue || 0) + ' resold'], [m.capexEquivalent !== null ? 'Build-cost equivalent' : 'Contribution if all resold', m.capexEquivalent !== null ? m.capexEquivalent : m.capacityFull], ['Share resold vs kept as savings', pct(S.inf.s.monetizeShare) + ' / ' + pct(1 - C.num(S.inf.s.monetizeShare)), 'Counted once', 'ink']]), bars) }; }
   const m = R.metrics;
   return { kick: 'Economic opportunity', head: `${money(m.customerValue)} of annual value, from ${lines.length} sources, each traceable to an assumption.`, body: two(figs([['Annual gross operating savings', m.annualGross], ['One-time avoided expenditure', m.oneTime, 'Not in EBITDA or price'], ['Incremental contribution profit', m.contribution, m.contribution ? '' : 'Not modeled'], ['Annual Vorixs investment', m.annualInvestment, '', 'ink']]), bars) };
 }
@@ -68,7 +71,7 @@ function slAI() {
     draw: el => { if (S.mode === 'enterprise') drawAgents(el.id, 330); else V.line(el, { height: 330, labels: c.map(r => 'Year ' + r.year), series: [{ name: 'Alternative', values: c.map(r => r.alt), color: '#171C59', dash: '7 4' }, { name: 'Vorixs + residual', values: c.map(r => r.vorixs), color: '#2338B5', width: 3.5 }] }); } };
 }
 function slBudget() {
-  const m = R.metrics, ev = evShow();
+  const m = R.metrics, ev = evOut();
   return { kick: 'From savings to EBITDA', head: ev ? `Only savings on budgeted spend count toward EBITDA and enterprise value.` : `EBITDA against plan follows budget confirmation; avoided future spend is shown separately.`,
     body: two(figs([['Savings on budgeted spend', m.grossBudget || 0], ['Avoided future spend', m.avoidedFuture, 'Not capitalized'], ['EBITDA vs plan', ev ? m.ebitda : EV_PENDING, '', ev ? '' : 'mut'], ['Potential EV at ' + S.ent.finance.multiple + 'x', ev ? m.ev : 'Pending', '', ev ? '' : 'mut']]),
       bullets(['EBITDA vs plan = savings on spend in the budget or plan + contribution − Vorixs investment.', 'Alternative spend that is not in plan is avoided future spend: real, but never multiplied into enterprise value.', 'One-time savings, avoided capital spend and risk-adjusted exposure are excluded from EBITDA.', ev ? '' : 'Discovery confirms which lines are in plan; the figures then update automatically.'])) };
@@ -90,7 +93,7 @@ function slInvest() {
   if (S.mode === 'channel') return { kick: 'Commercial structure', head: 'Simple terms that scale with the partner’s customers.', body: two(kv2(channelTermsTable()), figs([['Vorixs fees · year 1', R.metrics.vorixsY1, '', 'ink'], ['Vorixs fees · year 3', R.metrics.vorixsY3, '', 'ink'], ['Partner contribution · year 3', R.metrics.contributionY3], ['Five-year partner contribution', R.metrics.contribution5]])) };
   if (S.mode === 'pe') { const t = R.totals; return { kick: 'Commercial investment', head: t.feeY1 < t.fee ? `${money(t.feeY1)} in year 1, then ${money(t.fee)} a year once the evaluation confirms the value.` : `${money(t.fee)} a year across the portfolio, under preferred portfolio economics.`, body: two(`<table class="t"><thead><tr><th>Cohort</th><th class="r">Companies</th><th class="r">Year 1 / company</th><th class="r">From year 2 / company</th><th class="r">Annual total</th></tr></thead><tbody>${R.cohorts.filter(c => c.n).map(c => `<tr><td>${esc(c.label)}</td><td class="r">${esc(int(c.n))}</td><td class="r">${esc(money(c.entryFee !== null ? c.entryFee : c.perCo.annualInvestment))}</td><td class="r">${esc(money(c.perCo.annualInvestment))}</td><td class="r">${esc(money(C.r2(c.perCo.annualInvestment * c.n)))}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="r">${esc(int(t.companies))}</td><td class="r">${esc(money(t.feeY1))}</td><td></td><td class="r">${esc(money(t.fee))}</td></tr></tbody></table>`, figs([['Three-year net impact', t.three], ['Annual Vorixs investment', t.fee, '', 'ink'], ['Net benefit vs alternative', t.netVsAlt], ['Participating companies', int(t.companies), '', 'ink']])) }; }
   const m = R.metrics, kept = Math.max(0, m.customerValue - m.annualInvestment);
-  return { kick: 'Commercial investment and scope', head: `For ${money(m.annualInvestment)} a year at steady state, you keep ${money(kept)} of modeled annual value (${shareTxt(m)}).`, body: two(kv2(scopeTable().filter(r => r[0] !== 'Implementation')), allocation() + `<div style="margin-top:18px">${figs([['Year-1 investment', (R.years || R.rows)[0].investment, '', 'ink'], ['Three-year ROI', m.roi3 === null ? '—' : (m.roi3 * 100).toFixed(0) + '%', '', 'ink'], ['Payback', m.paybackMonths ? m.paybackMonths + ' months' : 'Not reached', '', 'ink'], ['NPV', m.npv]])}</div>`) };
+  return { kick: 'Commercial investment and scope', head: `For ${money(m.annualInvestment)} a year at steady state, you keep ${money(kept)} of modeled annual value (${shareTxt(m)}).`, body: two(kv2(scopeTable().filter(r => r[0] !== 'Implementation')), allocation() + `<div style="margin-top:18px">${figs([['Year-1 investment', (R.years || R.rows)[0].investment, '', 'ink'], ['Three-year ROI', m.roi3 === null ? '—' : (m.roi3 * 100).toFixed(0) + '%', '', 'ink'], ['Payback incl. one-time', m.paybackMonths ? m.paybackMonths + ' months' : 'Not reached', m.paybackRecurring !== m.paybackMonths ? 'Recurring only: ' + (m.paybackRecurring ? m.paybackRecurring + ' months' : 'not reached') : '', 'ink'], ['NPV', m.npv]])}</div>`) };
 }
 function slEval() {
   return { kick: 'Proposed technical evaluation', head: 'A 30-day evaluation turns modeled value into measured value, line by line.', body: evalPlan(4) + '<p class="note" style="margin-top:14px">The evaluation confirms deployment scope and success criteria before the step-up. Results replace illustrative assumptions in this model.</p>' };
@@ -129,10 +132,16 @@ function deck() {
 }
 function pageHtml(sl, i, n) {
   if (sl.cover) return `<div class="page cover">${sl.html}</div>`;
-  const flag = isDraft() ? '<span class="dr">Draft · pricing pending internal approval</span>' : viewerAdjusted() ? '<span class="dr">Adjusted by the viewer · not a Vorixs proposal</span>' : '';
+  const flag = isDraft() ? '<span class="dr">Draft · pricing pending internal approval</span>' : viewerAdjusted() ? '<span class="dr">Adjusted by the viewer · not a Vorixs proposal</span>' : porOf() ? `<span class="dr">${esc(POR_TXT[porOf()])} · figures before the Vorixs investment</span>` : '';
   return `<div class="page"><div class="ph"><div class="wm">VORIXS</div><span>${esc(custName())}</span></div><div class="pb">${flag}<div class="kick">${esc(sl.kick)}</div><h2>${esc(sl.head)}</h2><div class="pc">${sl.body}</div></div><div class="pf"><span>${esc(stamp())}</span><span>${esc(S.display !== 'all' && S.mode === 'enterprise' ? 'Basis: ' + (S.display === 'validated' ? 'validated only' : 'validated + confirmed') : 'Modeled economics · subject to technical validation')}</span><span>${i + 1} / ${n}</span></div></div>`;
 }
-function fitPage() { const st = $('deck'), pg = st && st.querySelector('.page'); if (!pg) return; const k = Math.min((st.clientWidth - 24) / 1280, (st.clientHeight - 24) / 720); pg.style.transform = `scale(${Math.max(0.2, k)})`; }
+// Wide screens scale the 16:9 page to fit; below 700px wide (phones) the page reflows into a readable column
+function fitPage() {
+  const st = $('deck'), pg = st && st.querySelector('.page'); if (!pg) return;
+  const flow = window.innerWidth < 700; st.classList.toggle('flow', flow);
+  if (flow) { pg.style.transform = ''; st.scrollTop = 0; return; }
+  const k = Math.min((st.clientWidth - 24) / 1280, (st.clientHeight - 24) / 720); pg.style.transform = `scale(${Math.max(0.2, k)})`;
+}
 function renderPres() {
   const d = deck(); S.pres = Math.max(0, Math.min(S.pres, d.length - 1));
   const sl = d[S.pres];
@@ -159,7 +168,14 @@ function deckHtml() {
   }).join('');
   box.remove(); return out;
 }
-function printDeck() { $('print-deck').innerHTML = deckHtml(); audit('Export', 'Proposal printed'); setTimeout(() => { try { window.print(); } catch (_) { toast('Printing is blocked here. Use Download proposal instead.'); } }, 50); }
+// Deck printing is scoped by a body class, so printing any other page is never blank, and the deck is
+// rebuilt from the current figures each time and cleared afterwards, so a stale deck never prints.
+function printDeck() {
+  const pd = $('print-deck'), done = () => { document.body.classList.remove('pdeck'); pd.innerHTML = ''; };
+  pd.innerHTML = deckHtml(); document.body.classList.add('pdeck'); audit('Export', 'Proposal printed');
+  window.addEventListener('afterprint', done, { once: true });
+  setTimeout(() => { try { window.print(); } catch (_) { done(); toast('Printing is blocked here. Use Download proposal instead.'); } }, 50);
+}
 function proposalFile() {
   const css = [...document.querySelectorAll('style')].map(s => s.textContent).join('\n');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1320"><title>Vorixs proposal · ${esc(custName())}</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet"><style>${css}\nbody{background:#E9EDF5;padding:24px}.page{margin:0 auto 24px;transform:none!important}@page{size:13.333in 7.5in;margin:0}@media print{body{padding:0;background:#fff}.page{margin:0;box-shadow:none;break-after:page}}</style></head><body>${deckHtml()}</body></html>`;

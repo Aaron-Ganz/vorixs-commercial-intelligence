@@ -29,7 +29,7 @@ function setAudience(a) {
   S.aud = a;
   if (A.mode !== fromMode) { switchDeal(fromMode, A.mode); S.mode = A.mode; }
   // Untouched samples follow the audience; a customer's own numbers are never replaced.
-  if (A.mode === 'enterprise' && A.demo && S.ent.demo && S.ent.demo !== A.demo && (a === 'smb' || fromAud === 'smb' || S.ent.demo === 'demo-smb')) {
+  if (A.mode === 'enterprise' && A.demo && S.ent.demo && !S.ent.edited && S.ent.demo !== A.demo && (a === 'smb' || fromAud === 'smb' || S.ent.demo === 'demo-smb')) {
     S.ent = newEnt(A.demo); applyCase(S.ent, S.ent.caseId); /*@internal*/S.deal = newDeal(S.ent.archetype, S.cfg);/*@/internal*/
   }
   S.view = 'overview';
@@ -41,6 +41,8 @@ const evObj = () => S.mode === 'pe' ? S.pf : S.ent;
 const evConfirmed = () => !!(evObj() && (evObj().budgetConfirmed || evObj().showEvEarly));
 const evShow = () => INTERNAL || evConfirmed();
 const EV_PENDING = 'Pending budget confirmation';
+// Anything that leaves Vorixs (deck, print, summary) follows the customer rule, even when produced from the internal build
+const evOut = () => evConfirmed();
 function evControls(path) {
   const o = path === 'pf' ? S.pf : S.ent;
   return fld('Customer has confirmed which spend is budgeted', path + '.budgetConfirmed', { t: 'chk', re: 1, hint: 'Until then, EBITDA vs plan and enterprise value show as pending in customer outputs' }) +
@@ -48,14 +50,35 @@ function evControls(path) {
     (INTERNAL && !(o.budgetConfirmed || o.showEvEarly) ? '<p class="note" style="margin:4px 0 0">Customer view currently shows EBITDA vs plan and EV as pending.</p>' : '');
 }
 
+/* ---------- Pricing on request (customer site, decided 16 Dec) ---------- */
+// The public site prices only its sample deals. A template or cohort the visitor picks instead has no Vorixs
+// proposal: figures are shown before the Vorixs investment, and the investment reads "Pricing on request"
+// (or "Custom pricing" for MSP and critical-infrastructure structures).
+const POR_TXT = { request: 'Pricing on request', custom: 'Custom pricing' };
+function porOf() {
+  if (INTERNAL) return '';
+  if (S.mode === 'enterprise') return S.ent.investmentUnlocked ? '' : (S.ent.por || '');
+  if (S.mode === 'pe') { if (S.pf.unlocked) return ''; const c = S.pf.cohorts.filter(x => x.por && x.participating !== false && C.num(x.count) > 0); return c.length ? (c.every(x => x.por === 'custom') ? 'custom' : 'request') : ''; }
+  return '';
+}
+function porNote() {
+  const por = porOf(); if (!por) return '';
+  const pe = S.mode === 'pe', list = pe ? S.pf.cohorts.filter(x => x.por && x.participating !== false && C.num(x.count) > 0).map(x => x.label || L.archetypes[x.archetype].label) : [];
+  return `<div class="flag info" style="margin-bottom:14px"><b>${esc(POR_TXT[por])}.</b> ${esc(pe ? `${list.join(', ')} ${list.length > 1 ? 'are' : 'is'} not in the sample portfolio, so ${list.length > 1 ? 'they carry' : 'it carries'} no Vorixs proposal. ${list.length > 1 ? 'Their' : 'Its'} figures are shown before the Vorixs investment.` : `This template is not one of the sample deals, so it carries no Vorixs proposal. Figures are shown before the Vorixs investment.`)} Ask Vorixs for a proposal, or use Adjust on the Investment page to test a price.</div>`;
+}
+
 /* ---------- Persistent summary bar, by audience ---------- */
 function sumItems() {
+  const it = sumItems0(), por = porOf(); if (!por) return it;
+  return it.map(([l, v, f]) => /Vorixs investment/.test(l) ? [l, POR_TXT[por], 'txt'] : /payback/i.test(l) ? [l, 'Needs a price', 'txt'] : /net/i.test(l) && f !== 'txt' ? [l + ' · before Vorixs fee', v, f] : [l, v, f]);
+}
+function sumItems0() {
   const a = audOf(), pb = x => x ? x + ' mo' : 'Not reached';
   if (S.mode === 'infra') { const m = R.metrics; return [['Annual customer value', m.annualValue], ['Annual Vorixs investment', m.annualInvestment], ['Annual net value', m.annualNet], ['Recovered capacity', (m.recoveredMW || 0).toFixed(2) + ' MW', 'txt']]; }
   if (S.mode === 'channel') { const m = R.metrics; return [['Partner ARR · year 3', m.arrY3], ['Partner contribution · year 3', m.contributionY3], ['Vorixs fees · year 3', m.vorixsY3], ['Five-year partner contribution', m.contribution5]]; }
   if (S.mode === 'pe') { const t = R.totals; return [[evShow() ? 'Net annual EBITDA vs plan' : 'Net annual benefit vs alternative', evShow() ? t.ebitda : t.netVsAlt], ['Potential enterprise value', evShow() ? t.ev : 'Pending', evShow() ? '' : 'txt'], ['Annual Vorixs investment', t.fee], ['Participating companies', t.companies, 'int']]; }
   const m = R.metrics;
-  if (a === 'smb') return [['Annual net benefit', m.annualNet], ['Net benefit per month', C.r2(m.annualNet / 12)], ['Payback', pb(m.paybackMonths), 'txt'], ['Three-year net value', m.threeYear]];
+  if (a === 'smb') return [['Annual net benefit', m.annualNet], ['Net benefit per month', C.r2(m.annualNet / 12)], ['Payback incl. one-time', pb(m.paybackMonths), 'txt'], ['Three-year net value', m.threeYear]];
   if (a === 'pe_company') return [[evShow() ? 'EBITDA vs plan' : 'Net benefit vs alternative', evShow() ? m.ebitda : m.annualNet], ['Potential enterprise value', evShow() ? m.ev : 'Pending', evShow() ? '' : 'txt'], ['Annual Vorixs investment', m.annualInvestment], ['Three-year net value', m.threeYear]];
   return [['Annual customer value', m.customerValue], ['Annual Vorixs investment', m.annualInvestment], ['Annual net customer value', m.annualNet], ['Three-year net financial value', m.threeYear]];
 }
@@ -65,7 +88,7 @@ function heroFor() {
   const a = audOf(), m = R.metrics;
   if (a === 'smb') {
     const pbk = m.paybackMonths;
-    return `<section class="hero"><span class="lab">Payback on the Vorixs investment</span><div class="big">${pbk ? esc(pbk + ' months') : 'Not reached'}</div><p>${esc(m.annualNet >= 0 ? `${money(C.r2(m.annualNet / 12))} a month of net benefit once running, after the Vorixs fee.` : 'At these assumptions the annual fee exceeds the recurring savings; the case rests on one-time savings or value the evaluation must confirm.')}</p>
+    return `<section class="hero"><span class="lab">Payback on the Vorixs investment, counting one-time savings</span><div class="big">${pbk ? esc(pbk + ' months') : 'Not reached'}</div><p>${esc(m.annualNet >= 0 ? `${money(C.r2(m.annualNet / 12))} a month of net benefit once running, after the Vorixs fee.${m.paybackRecurring !== m.paybackMonths ? ' On recurring savings alone, payback is ' + (m.paybackRecurring ? m.paybackRecurring + ' months.' : 'not reached.') : ''}` : 'At these assumptions the annual fee exceeds the recurring savings; the case rests on one-time savings or value the evaluation must confirm.')}</p>
     <div class="row"><div><span class="lab">Annual net benefit</span><b class="${sgn(m.annualNet)}">${esc(money(m.annualNet))}</b></div><div><span class="lab">Year-1 net cash</span><b class="${sgn(m.firstYear)}">${esc(money(m.firstYear))}</b></div><div><span class="lab">Three-year net</span><b class="${sgn(m.threeYear)}">${esc(money(m.threeYear))}</b></div><div><span class="lab">Year-1 investment</span><b>${esc(money(R.years[0].investment))}</b></div></div></section>`;
   }
   if (a === 'pe_company') {

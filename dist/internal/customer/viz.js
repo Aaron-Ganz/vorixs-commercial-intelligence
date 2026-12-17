@@ -27,7 +27,6 @@
 
   const COL = { cobalt: '#2338B5', royal: '#202E94', midnight: '#171C59', interactive: '#344BD0', light: '#B8CEF5', gray: '#94A3B8', grid: '#DCE4EF', ink: '#101B30', ink2: '#586378', burgundy: '#853447' };
 
-  // Line chart: {labels:[], series:[{name,values,color,dash,width}], fmt}
   function line(el, cfg) {
     const draw = () => {
       const W = Math.max(240, el.clientWidth || 600), narrow = W < 460, H = cfg.height || (narrow ? 240 : 300), P = { l: narrow ? 52 : 64, r: narrow ? 10 : 16, t: 18, b: 34 };
@@ -50,7 +49,6 @@
     observe(el, draw);
   }
 
-  // Waterfall: items [{label, value, kind:'pos'|'neg'|'total'}]
   function waterfall(el, items, cfg = {}) {
     const draw = () => {
       const W = Math.max(240, el.clientWidth || 600), narrow = W < 520, H = cfg.height || 280, P = { l: narrow ? 50 : 64, r: 8, t: 22, b: 54 };
@@ -78,20 +76,17 @@
     observe(el, draw);
   }
 
-  // Horizontal bar rows (HTML): rows [{label, value, color, note}]
   function hbars(rows, o = {}) {
     const max = Math.max(1, ...rows.map(r => Math.abs(r.value || 0))); const div = rows.some(r => r.value < 0);
     const bar = r => { const w = Math.abs(r.value || 0) / max * (div ? 50 : 100); const c = r.value < 0 ? COL.burgundy : (r.color || COL.cobalt); return div ? `<i style="position:absolute;top:0;bottom:0;${r.value < 0 ? `right:50%` : `left:50%`};width:${w.toFixed(2)}%;background:${c}"></i><b style="position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#94A3B8"></b>` : `<i style="width:${w.toFixed(2)}%;background:${c}"></i>`; };
     return `<div class="hb">${rows.map(r => `<div class="hb-r"><div class="hb-l">${esc(r.label)}${r.note ? `<span>${esc(r.note)}</span>` : ''}</div><div class="hb-t"${div ? ' style="position:relative"' : ''}>${bar(r)}</div><div class="hb-v${r.value < 0 ? ' neg' : ''}">${esc(o.fmt ? o.fmt(r.value) : money(r.value))}</div></div>`).join('')}</div>`;
   }
 
-  // Stacked horizontal (allocation / three-path): segs [{label, value, color}]
   function stack(segs, total) {
     const t = total || segs.reduce((s, x) => s + Math.max(0, x.value), 0) || 1;
     return `<div class="stk">${segs.map(s => `<i title="${esc(s.label + ': ' + money(s.value))}" style="width:${(Math.max(0, s.value) / t * 100).toFixed(2)}%;background:${s.color}"></i>`).join('')}</div>`;
   }
 
-  // Tornado: rows [{label, lo, hi, base}]
   function tornado(rows) {
     const ext = Math.max(1, ...rows.flatMap(r => [Math.abs(r.lo - r.base), Math.abs(r.hi - r.base)]));
     return `<div class="tor">${rows.map(r => {

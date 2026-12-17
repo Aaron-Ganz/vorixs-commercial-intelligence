@@ -270,8 +270,8 @@ t('Portfolio: entered revenue scales economics only when asked', () => {
 
 console.log('Decisions round 3 (16 Dec 2026)');
 t('Hybrid: year-1 entry fee = 15% of modeled value, standard fee from year 2', () => {
-  const r = C.run(C.fromArchetype('ent-software')); const p = K.price(r, deal({ policy: 'hybrid', escalator: 0 }), I);
-  assert.strictEqual(p.entryFee, Math.round(0.15 * p.modeled / 1000) * 1000); assert.strictEqual(p.entryFee, 50000); assert.strictEqual(p.final, 250000); assert.strictEqual(p.billing[0].fee, p.entryFee); assert.strictEqual(p.billing[1].fee, 250000);
+  const r = C.run(C.fromArchetype('ent-software')); const p = K.price(r, deal({ policy: 'hybrid' }), I);
+  assert.strictEqual(p.entryFee, Math.round(0.15 * p.modeled / 1000) * 1000); assert.strictEqual(p.entryFee, 50000); assert.strictEqual(p.final, 250000); assert.strictEqual(p.billing[0].fee, p.entryFee); assert.strictEqual(p.billing[1].fee, 250000); assert.strictEqual(p.billing[2].fee, 262500);
   assert.ok(!p.needsApproval, 'policy-set entry fee needs no approval');
 });
 t('Lower policy: fee = 15% of modeled value; floors do not apply', () => {
@@ -329,7 +329,7 @@ t('Channel: revenue share, unlimited fee, volume discount, segment mix', () => {
   const rs = M.channel({ addressable: 200, adoption: 0.5, licenseModel: 'revshare', revShare: 0.3, segments: segs }).rows[0];
   assert.strictEqual(rs.arr, 50 * 3000 + 50 * 25000); assert.strictEqual(rs.vorixs, r2x(0.3 * rs.arr));
   const un = M.channel({ addressable: 200, adoption: 0.5, licenseModel: 'unlimited', unlimitedFee: 400000, segments: segs }).rows[0]; assert.strictEqual(un.vorixs, 400000);
-  const vd = M.channel({ addressable: 200, adoption: 0.5, volumeThreshold: 50, volumeDiscount: 0.2, segments: segs }).rows[0]; assert.strictEqual(vd.vorixs, r2x(0.8 * (50 * 1200 + 50 * 10000)));
+  const vd = M.channel({ addressable: 200, adoption: 0.5, volumeThreshold: 50, volumeDiscount: 0.2, segments: segs }).rows[0]; assert.strictEqual(vd.vorixs, r2x(0.9 * (50 * 1200 + 50 * 10000)), 'discount only on the 50 customers above the threshold');
 });
 t('Channel: churn is not replaced beyond the adoption path', () => {
   const r = M.channel({ addressable: 1000, adoption: 0.1, retention: 0.9, ramp: [0.5, 1, 1, 1, 1], segments: [{ id: 'b', share: 1, price: 1000, wholesale: 0, delivery: 0 }] });
@@ -361,9 +361,11 @@ t('Infrastructure: methods A and C; annual net = value − steady fee; years rec
   assert.strictEqual(r.rows[0].compute, r2x(150000 * 0.5));
 });
 t('Infrastructure: greenfield one-time, expansion scaling, hybrid step-up fee', () => {
-  const r = M.infra(Object.assign(infraBase(), { kind: 'greenfield', retrofitAvoided: 2e6, expansionMWPerYear: 50, investment: { annualFee: 100000, stepUpFee: 500000, stepUpYear: 2, escalator: 0.05 } }));
-  assert.strictEqual(r.rows[0].oneTime, 2e6); assert.strictEqual(r.rows[0].fee, 100000); assert.strictEqual(r.rows[1].fee, 525000);
+  const r = M.infra(Object.assign(infraBase(), { kind: 'greenfield', retrofitAvoided: 2e6, expansionMWPerYear: 50, licensedMW: 300, investment: { annualFee: 100000, stepUpFee: 500000, stepUpYear: 2, escalator: 0.05 } }));
+  assert.strictEqual(r.rows[0].oneTime, 2e6); assert.strictEqual(r.rows[0].fee, 100000); assert.strictEqual(r.rows[1].fee, 500000); assert.strictEqual(r.rows[2].fee, 525000);
   assert.strictEqual(r.rows[1].compute, r2x(150000 * 1.5)); assert.strictEqual(r.metrics.annualInvestment, 500000);
+  const d = M.infra(Object.assign(infraBase(), { kind: 'greenfield', expansionMWPerYear: 50 }));   // default licence = today's load
+  assert.strictEqual(d.rows[1].compute, 150000, 'expansion beyond the licensed block is not counted'); assert.ok(d.rows[1].beyondLicense > 0 && d.metrics.beyondLicenseY5 > d.rows[1].beyondLicense);
 });
 function r2x(x) { return C.r2(x); }
 
@@ -381,6 +383,46 @@ t('PE hybrid: each company pays the entry fee in year 1, the cohort fee from yea
   assert.strictEqual(h.totals.ebitda, f.totals.ebitda, 'steady-state EBITDA unchanged'); assert.ok(h.totals.three > f.totals.three, 'year-1 saving flows to three-year value');
   const s = C.fromArchetype('ent-software'); Object.assign(s.investment, { annualFee: 50000, stepUpFee: 250000, stepUpYear: 2 }); s.finance.multiple = 12;
   assert.strictEqual(c.three, C.r2(C.run(s).metrics.threeYear * 4));
+});
+
+console.log('\nReview round 3 decisions (16 Dec 2026)');
+t('Escalator: hybrid standard fee bills as quoted in the step-up year, escalates from the next; no step-up escalates from year 2', () => {
+  const p = K.price(C.run(C.fromArchetype('ent-software')), deal({ policy: 'hybrid' }), I);
+  assert.deepStrictEqual(p.billing.map(b => b.fee), [50000, 250000, 262500]);
+  const f = K.price(C.run(C.fromArchetype('ent-software')), deal({ policy: 'floors' }), I); assert.deepStrictEqual(f.billing.map(b => b.fee), [250000, 262500, 275625]);
+  const s = C.fromArchetype('ent-software'); Object.assign(s.investment, { annualFee: 50000, stepUpFee: 250000, stepUpYear: 2, escalator: 0.05 });
+  assert.deepStrictEqual(C.run(s).years.slice(0, 3).map(y => y.fee), [50000, 250000, 262500]);
+});
+t('Hybrid entry fee is at least 20% of the tier floor', () => {
+  const p = K.price(C.run(C.fromArchetype('large-ent')), deal({ policy: 'hybrid', tier: 'universal-group' }), I);
+  assert.strictEqual(p.minEntry, 100000); assert.strictEqual(p.entryFee, Math.max(100000, p.lowerFee)); assert.strictEqual(p.entryFee % 1000, 0);
+});
+t('Approvals: every move measured against the default-policy price', () => {
+  const r = C.run(C.fromArchetype('ent-software'));
+  const low = K.price(r, deal({ policy: 'lower' }), I); assert.ok(low.needsApproval && low.approver === 'CEO', 'switching to lower floors is a ~80% discount');
+  const hyb = K.price(r, deal({ policy: 'hybrid' }), I); assert.ok(!hyb.needsApproval, 'default policy needs no approval');
+  const com = K.price(r, deal({ policy: 'hybrid', commissionRate: 0.25 }), I); assert.strictEqual(com.approver, 'CFO'); assert.ok(com.triggers.includes('commission'));
+  const trm = K.price(r, deal({ policy: 'hybrid', term: 1 }), I); assert.strictEqual(trm.approver, 'Deal lead'); assert.ok(trm.triggers.includes('term'));
+  const esc = K.price(r, deal({ policy: 'hybrid', escalator: 0 }), I); assert.ok(esc.escDisc > 0 && esc.needsApproval);
+  const oem = K.price(r, deal({ policy: 'floors', tier: 'oem', customFloor: 0 }), I); assert.strictEqual(oem.approver, 'CEO'); assert.ok(oem.triggers.includes('custom'));
+});
+t('Agent-growth tooling is not budgeted until the customer confirms', () => {
+  const s = C.fromArchetype('ent-software'); const a = C.run(s); const l = a.allLines.find(x => x.id === 'tool-agent-model');
+  assert.strictEqual(l.budgeted, false); s.budgeted = { 'tool-agent-model': true }; assert.ok(C.run(s).metrics.ebitda > a.metrics.ebitda);
+});
+t('PE: a company going live in program year 2 steps up 12 months later and adds no year-1 fee', () => {
+  const coh = g => [{ id: 'a', archetype: 'ent-software', count: 2, participating: true, entryFee: 50000, goLive: g }];
+  const p1 = C.portfolio({ caseId: 'base', cohorts: coh(1), commercialization: {}, multiple: 12, hybrid: true });
+  const p2 = C.portfolio({ caseId: 'base', cohorts: coh(2), commercialization: {}, multiple: 12, hybrid: true });
+  assert.strictEqual(p2.totals.feeY1, 0); assert.strictEqual(p1.totals.feeY1, 100000); assert.strictEqual(p2.totals.ebitda, p1.totals.ebitda, 'run-rate unchanged');
+  const s = C.fromArchetype('ent-software'); Object.assign(s.investment, { annualFee: 50000, stepUpFee: 250000, stepUpYear: 2 }); s.finance.multiple = 12;
+  const y = C.run(s).years; assert.strictEqual(p2.cohorts[0].three, C.r2((y[0].net + y[1].net) * 2));
+});
+t('Infrastructure: landlord with a blank share counts no tenant capacity; methods A and C default to Illustrative', () => {
+  const l = M.infra(Object.assign(infraBase(), { kind: 'landlord', operatorShare: null })); assert.strictEqual(l.metrics.recoveredMW, 0);
+  const c = M.infra(Object.assign(infraBase(), { compute: { method: 'benchmark', opsPerYear: 1e15, altUs: 16, vxUs: 11, costPerCoreHour: 0.05 } }));
+  assert.strictEqual(c.lines.find(x => x.id === 'compute').conf, 'illustrative');
+  const z = M.infra(Object.assign(infraBase(), { kind: 'greenfield', itLoadMW: 0, expansionMWPerYear: 50, licensedMW: 200 })); assert.ok(z.rows[2].capacity > 0, 'a campus starting at 0 MW earns capacity value as it is built');
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -4,10 +4,13 @@
 // Only customer-safe state is passed: no deal terms, pricing settings, approvals or internal notes.
 function customerPayload() {
   const pf = clone(S.pf); delete pf.approval; delete pf.note; pf.sponsor = '';
+  const P0 = D.portfolios.find(x => x.id === pf.id); if (P0 && (!pf.label || pf.label === P0.label)) pf.label = P0.neutral;   // never a sponsor name
+  pf.unlocked = false; delete pf.proposal;
   const ent = clone(S.ent); delete ent.proposal; ent.investmentUnlocked = false; delete ent.showEvEarly;
   if (S.ent.showEvEarly) ent.budgetConfirmed = true;   // the deal team chose to show EV early
   if (S.pf.showEvEarly) pf.budgetConfirmed = true; delete pf.showEvEarly;
   const inf = clone(S.inf); inf.unlocked = false; const ch = clone(S.ch); ch.unlocked = false;
+  const C0 = D.channel.find(x => x.id === ch.demo); if (C0 && C0.neutral && (!ch.label || ch.label === C0.label)) ch.label = C0.neutral;
   return { v: STATE_V, mode: S.mode, aud: audOf(), view: S.view === 'audit' ? 'overview' : S.view, display: S.display, ent, pf, inf, ch, pres: 0, draft: isDraft() };
 }
 function openPreview() {

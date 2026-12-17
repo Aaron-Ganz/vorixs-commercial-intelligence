@@ -35,7 +35,10 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 base = [a for a in CONN if a != 'vx' and a != '-d']
 subprocess.run(['psql', *base, '-qX', '-c', 'drop database if exists vx', '-c', 'create database vx'], check=True, capture_output=True)
-for f in ['mock_supabase.sql', '../migrations/20261216000000_vorixs_core.sql', '../migrations/20261216000000_vorixs_core.sql']:  # twice: the script must be safe to re-run
+HARDEN = os.environ.get('VX_HARDENING') == '1'   # also apply the prepared hardening migration (not yet live)
+MIG = ['mock_supabase.sql', '../migrations/20261216000000_vorixs_core.sql', '../migrations/20261216000000_vorixs_core.sql']
+if HARDEN: MIG += ['../migrations/20261217000000_vorixs_hardening.sql', '../migrations/20261217000000_vorixs_hardening.sql']
+for f in MIG:  # each twice: the scripts must be safe to re-run
     r = subprocess.run(['psql', *CONN, '-qX', '-v', 'ON_ERROR_STOP=1', '-f', os.path.join(HERE, f)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
 for k, v in U.items():
@@ -130,6 +133,34 @@ ok('lead reads audit', 'select count(*) > 5 from public.audit_log', 'lead', expe
 ok('admin promotes viewer', f"update public.team_members set role = 'deal_lead' where user_id = '{U['viewer']}'", 'admin')
 no('last admin cannot be removed', f"update public.team_members set role = 'cfo' where user_id = '{U['admin']}'", 'admin')
 no('cfo cannot change roles', f"update public.team_members set role = 'ceo' where user_id = '{U['lead']}' returning 'changed'", 'cfo', expect='changed')
+
+if HARDEN:
+    # 1. scenario inputs never carry deal terms or pricing settings
+    no('inputs with deal terms rejected', "insert into public.scenarios (name, audience, inputs) values ('h', 'enterprise', '{\"ent\":{},\"deal\":{\"discount\":0.3}}')", 'lead')
+    no('inputs with pricing settings rejected', "insert into public.scenarios (name, audience, inputs) values ('h', 'enterprise', '{\"ent\":{},\"cfg\":{}}')", 'lead')
+    H = str(uuid.uuid4())
+    ok('clean inputs accepted', f"insert into public.scenarios (id, name, audience, inputs) values ('{H}', 'h', 'enterprise', '{{\"ent\":{{\"agents\":{{\"current\":10}}}}}}')", 'lead')
+    # 2. approvals need saved terms and are bound to them
+    no('approval without saved terms rejected', f"insert into public.approvals (scenario_id, approval_key, required_role, summary) values ('{H}', 'h1', 'cfo', 'x')", 'lead')
+    ok('terms saved', f"insert into public.deal_terms (scenario_id, terms) values ('{H}', '{{\"discount\":0.15}}')", 'lead')
+    HA = str(uuid.uuid4())
+    ok('approval requested', f"insert into public.approvals (id, scenario_id, approval_key, required_role, summary, terms_hash) values ('{HA}', '{H}', 'h1', 'cfo', '15% discount', 'forged')", 'lead')
+    ok('terms hash set by the server, not the client', f"select terms_hash = md5(terms::text) from public.approvals a join public.deal_terms d using (scenario_id) where a.id = '{HA}'", expect='t')
+    ok('terms changed', f"update public.deal_terms set terms = '{{\"discount\":0.25}}' where scenario_id = '{H}'", 'lead')
+    ok('request superseded when terms change', f"select status from public.approvals where id = '{HA}'", expect='superseded')
+    no('decision on superseded request refused', f"select public.decide_approval('{HA}', true)", 'cfo')
+    HB = str(uuid.uuid4())
+    ok('new request on new terms', f"insert into public.approvals (id, scenario_id, approval_key, required_role, summary) values ('{HB}', '{H}', 'h2', 'ceo', '25% discount')", 'lead')
+    ok('ceo approves current terms', f"select status from public.decide_approval('{HB}', true)", 'ceo', expect='approved')
+    ok('terms changed after approval', f"update public.deal_terms set terms = '{{\"discount\":0.35}}' where scenario_id = '{H}'", 'lead')
+    ok('approval superseded after terms change', f"select status from public.approvals where id = '{HB}'", expect='superseded')
+    # 3. wider snapshot guard
+    ok('clean snapshot accepted (control)', f"insert into public.customer_shares (scenario_id, snapshot) values ('{H}', '{{\"pf\":{{\"label\":\"Portfolio A\"}}}}')", 'lead')
+    no('snapshot with sponsor name rejected', f"insert into public.customer_shares (scenario_id, snapshot) values ('{H}', '{{\"pf\":{{\"sponsor\":\"X\"}}}}')", 'lead', expect=None)
+    _, why = psql(f"insert into public.customer_shares (scenario_id, snapshot) values ('{H}', '{{\"pf\":{{\"sponsor\":\"X\"}}}}')", 'authenticated', 'lead')
+    if 'internal commercial fields' not in why: fails.append('sponsor snapshot rejected for the wrong reason: ' + why[:200])
+    _, why = psql("insert into public.scenarios (name, audience, inputs) values ('h', 'enterprise', '{\"ent\":{},\"deal\":{}}')", 'authenticated', 'lead')
+    if 'deal terms or pricing settings' not in why: fails.append('deal-terms inputs rejected for the wrong reason: ' + why[:200])
 
 print('\n'.join(fails) if fails else 'All access checks passed')
 sys.exit(1 if fails else 0)

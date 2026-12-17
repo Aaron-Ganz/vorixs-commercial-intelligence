@@ -10,8 +10,7 @@
       { id: 'demo-mm', label: 'Mid-market SaaS (sample)', archetype: 'midmarket-saas', customer: { name: 'Sample mid-market SaaS company', industry: 'B2B software' } },
       { id: 'demo-peco', label: 'PE-backed software company (sample)', archetype: 'midmarket-saas', customer: { name: 'Sample PE-backed software company', industry: 'Vertical software' } }
     ],
-    // Critical infrastructure (part 1 §4, part 2 §11). Revenue per MW: CBRE H2 2025 primary-market wholesale
-    // asking rate, $195.94 per kW per month = $2,351,280 per MW per year. Other inputs are illustrative.
+
     infra: [
       { id: 'demo-campus', label: 'AI campus operator (sample)', customer: { name: 'Sample AI campus operator', industry: 'AI data center campus' },
         s: { kind: 'operator', caseId: 'base', itLoadMW: 100, operatorShare: 1, tenantAttributable: false, utilization: 0.85, revenuePerMW: 2351280, contributionMargin: 0.5, monetizeShare: 0.5, buildCostPerMW: null,
@@ -32,8 +31,7 @@
           tenants: { enabled: true, count: 20, adoption: 0.15, price: 60000, wholesale: 18000, delivery: 12000, growth: 0.25 },
           investment: { annualFee: 500000, stepUpFee: null, stepUpYear: 2, escalator: 0.05, support: 0, implementation: 0 }, conf: {} } }
     ],
-    // Channel & embedded distribution (§15). Segment prices: spec end-customer table (commercial modeling
-    // hypotheses). Wholesale 40% and delivery 20% of price follow the Titan illustrative ratios.
+
     channel: [
       { id: 'demo-titan', neutral: 'Illustrative MSP distribution model', customer: { name: 'Sample managed service provider', industry: 'MSP / MSSP' },
         c: { caseId: 'base', partnerType: 'msp', addressable: 400, eligible: 1, adoption: 0.25, retention: 1, growth: 0, acqPerYear: 0, ramp: [1, 1, 1, 1, 1], licenseModel: 'wholesale', revShare: 0.3, unlimitedFee: null, minCommit: 0, volumeThreshold: null, volumeDiscount: 0, enablementCost: 0,
@@ -50,13 +48,12 @@
         cohorts: [cohort('llr-mm', 'midmarket-saas', 8), cohort('llr-es', 'ent-software', 4), cohort('llr-ht', 'health-tech', 3), cohort('llr-ai', 'ai-native', 2), cohort('llr-msp', 'msp', 2, { label: 'Managed technology / distribution' }), cohort('llr-ft', 'fin-services', 1, { label: 'Financial technology' })],
         commercialization: { companies: 5, addressable: 200, adoption: 0.15, price: 20000, wholesale: 7500, delivery: 4000 } }
     ],
-    // Spec §7 worked example (hypothetical per-agent pricing scenario)
+
     agentExample: { current: 5000, growth: 0.5, price: 240, listDiscount: 0, cap: null, basis: 'per-agent', avoidable: 0.75, fee: 250000, escalator: 0 },
-    // Spec §3 illustrative three-path example
+
     threePathExample: { existing: 3000000, altIncremental: 1500000, vxIncremental: 600000 },
-    // Spec §15 Titan illustrative distribution model
-    titan: { addressable: 400, eligible: 1, adoption: 0.25, price: 25000, wholesale: 10000, delivery: 5000, marginMode: 'explicit', growth: 0, acqPerYear: 0 }
+        titan: { addressable: 400, eligible: 1, adoption: 0.25, price: 25000, wholesale: 10000, delivery: 5000, marginMode: 'explicit', growth: 0, acqPerYear: 0 }
   };
 });
 
-(function (r) { var d = typeof module === "object" && module.exports ? module.exports : r.VXDemos; if (d) d.proposals = {"archetypes":{"growth-saas":{"annualFee":15000,"stepUpFee":50000,"stepUpYear":2,"escalator":0.05},"midmarket-saas":{"annualFee":34000,"stepUpFee":150000,"stepUpYear":2,"escalator":0.05},"ent-software":{"annualFee":50000,"stepUpFee":250000,"stepUpYear":2,"escalator":0.05},"ai-native":{"annualFee":84000,"stepUpFee":250000,"stepUpYear":2,"escalator":0.05},"health-tech":{"annualFee":39000,"stepUpFee":150000,"stepUpYear":2,"escalator":0.05},"health-svcs":{"annualFee":34000,"stepUpFee":250000,"stepUpYear":2,"escalator":0.05},"fin-services":{"annualFee":50000,"stepUpFee":250000,"stepUpYear":2,"escalator":0.05},"large-ent":{"annualFee":80000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05},"crit-infra":{"annualFee":121000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05},"msp":{"annualFee":0,"stepUpFee":0,"stepUpYear":2,"escalator":0.05}},"infra":{"demo-campus":{"annualFee":208000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05},"demo-colo":{"annualFee":106000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05},"demo-greenfield":{"annualFee":122000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05}}}; })(this);
+(function (r) { var d = typeof module === "object" && module.exports ? module.exports : r.VXDemos; if (d) d.proposals = {"demos":{"demo-ent":{"archetype":"ent-software","annualFee":50000,"stepUpFee":250000,"stepUpYear":2,"escalator":0.05},"demo-ai":{"archetype":"ai-native","annualFee":84000,"stepUpFee":250000,"stepUpYear":2,"escalator":0.05},"demo-hc":{"archetype":"health-tech","annualFee":39000,"stepUpFee":150000,"stepUpYear":2,"escalator":0.05},"demo-smb":{"archetype":"growth-saas","annualFee":15000,"stepUpFee":50000,"stepUpYear":2,"escalator":0.05},"demo-mm":{"archetype":"midmarket-saas","annualFee":34000,"stepUpFee":150000,"stepUpYear":2,"escalator":0.05},"demo-peco":{"archetype":"midmarket-saas","annualFee":34000,"stepUpFee":150000,"stepUpYear":2,"escalator":0.05}},"portfolios":{"ta":{"ta-es":{"archetype":"ent-software","investment":250000,"entryFee":50000},"ta-ht":{"archetype":"health-tech","investment":150000,"entryFee":39000},"ta-fs":{"archetype":"fin-services","investment":250000,"entryFee":50000},"ta-ai":{"archetype":"ai-native","investment":250000,"entryFee":84000},"ta-le":{"archetype":"large-ent","investment":500000,"entryFee":100000}},"llr":{"llr-mm":{"archetype":"midmarket-saas","investment":150000,"entryFee":34000},"llr-es":{"archetype":"ent-software","investment":250000,"entryFee":50000},"llr-ht":{"archetype":"health-tech","investment":150000,"entryFee":39000},"llr-ai":{"archetype":"ai-native","investment":250000,"entryFee":84000},"llr-msp":{"archetype":"msp","investment":150000,"entryFee":34000},"llr-ft":{"archetype":"fin-services","investment":250000,"entryFee":50000}}},"infra":{"demo-campus":{"annualFee":208000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05},"demo-colo":{"annualFee":106000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05},"demo-greenfield":{"annualFee":122000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05}}}; })(this);

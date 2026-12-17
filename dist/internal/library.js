@@ -158,7 +158,8 @@
     { id: 'vx-deploy', label: 'Vorixs: remote deployment in hours, one engineer, no new hardware', cls: 'vorixs', note: 'Company-provided product information; subject to deployment-specific validation.' }
   ];
 
-  // Spec §13 — hypothetical archetypes. investment = proposed annual Vorixs investment for demo scenarios.
+  // Spec §13 — hypothetical archetypes. investment = proposed annual Vorixs investment for demo scenarios (deal desk only;
+  // the customer site carries only the proposals for its sample deals, built in build.js).
   const archetypes = {
     'growth-saas':   { label: 'Growth-stage SaaS', revenue: 25e6,  devices: 250,   agents: 100,  apps: 20,  compute: 500e3, migration: 150e3, altFte: 0.5, investment: 50e3,  breach: 'ibm-us' },
     'midmarket-saas':{ label: 'Mid-market SaaS', revenue: 100e6, devices: 1000,  agents: 500,  apps: 50,  compute: 2e6,   migration: 500e3, altFte: 1,   investment: 150e3, breach: 'ibm-us' },

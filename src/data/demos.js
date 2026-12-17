@@ -55,7 +55,7 @@
     agentExample: { current: 5000, growth: 0.5, price: 240, listDiscount: 0, cap: null, basis: 'per-agent', avoidable: 0.75, fee: 250000, escalator: 0 },
     // Spec §3 illustrative three-path example
     threePathExample: { existing: 3000000, altIncremental: 1500000, vxIncremental: 600000 },
-    // Spec §15 Titan illustrative distribution model
-    titan: { addressable: 400, eligible: 1, adoption: 0.25, price: 25000, wholesale: 10000, delivery: 5000, marginMode: 'explicit', growth: 0, acqPerYear: 0 }
+    /*@internal*/// Spec §15 Titan illustrative distribution model (customer build shows it as the illustrative MSP model)
+/*@/internal*/    titan: { addressable: 400, eligible: 1, adoption: 0.25, price: 25000, wholesale: 10000, delivery: 5000, marginMode: 'explicit', growth: 0, acqPerYear: 0 }
   };
 });

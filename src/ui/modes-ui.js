@@ -9,20 +9,22 @@ function newCh(id) {
   const d = D.channel.find(x => x.id === id) || D.channel[0];
   return { id: d.id, demo: d.id, label: INTERNAL ? d.label || d.neutral : d.neutral || d.label, customer: clone(d.customer), c: clone(d.c) };
 }
+// Cases change realization assumptions only; figures the user typed are kept (S.inf.userSet / S.ch.userSet)
 function applyInfCase(inf, c) {
-  const a = L.caseAssumptions[c], s = inf.s; s.caseId = c;
-  s.compute.altOverhead = a.altOverhead; s.compute.avoidable = a.computeAvoid; s.secInfraAvoid = a.toolingAvoid;
-  s.fteCost = a.secFte; s.fteAvoided = Math.min(a.fteAvoided, C.num(s.fteAlt)); s.tenants.adoption = a.adoption;
+  const a = L.caseAssumptions[c], s = inf.s, own = inf.userSet || {}; s.caseId = c;
+  const put = (path, v) => { if (own[path]) return; const k = path.split('.'), last = k.pop(); const o = k.reduce((x, y) => x && x[y], s); if (o) o[last] = v; };
+  put('compute.altOverhead', a.altOverhead); put('compute.avoidable', a.computeAvoid); put('secInfraAvoid', a.toolingAvoid);
+  put('fteCost', a.secFte); put('fteAvoided', Math.min(a.fteAvoided, C.num(s.fteAlt))); put('tenants.adoption', a.adoption);
 }
-function applyChCase(ch, c) { ch.c.caseId = c; ch.c.adoption = L.caseAssumptions[c].adoption; }
+function applyChCase(ch, c) { ch.c.caseId = c; if (!(ch.userSet || {}).adoption) ch.c.adoption = L.caseAssumptions[c].adoption; }
 
 /*@internal*/
 // Shared approval bookkeeping: any change to price or terms voids an approval (decided 16 Dec).
 function syncApproval(d, pp, extra) {
-  const key = pp.needsApproval ? JSON.stringify([pp.policy, pp.approver, pp.final, d.tier, d.capture, pp.esc, pp.term, C.num(d.support), C.num(d.downstream), C.num(d.deploymentFee), d.deliveryPct, pp.commission && pp.commission.rate].concat(extra || [])) : '';
+  const key = pp.needsApproval ? JSON.stringify([pp.policy, pp.approver, pp.final, pp.entryFee ?? null, C.num(d.customFloor), d.tier, d.capture, pp.esc, pp.term, C.num(d.support), C.num(d.downstream), C.num(d.deploymentFee), d.deliveryPct, pp.commission && pp.commission.rate].concat(extra || [])) : '';
   if (!d.approval) d.approval = { status: 'none', key: '' };
   if (d.approval.key !== key) {
-    if (d.approval.status === 'approved' || d.approval.status === 'pending') setTimeout(() => audit('Approval reset', 'Deal terms changed after ' + d.approval.status + ' (' + (d.approval.approver || '') + ')'), 0);
+    if (d.approval.status === 'approved' || d.approval.status === 'pending') { const was = d.approval; setTimeout(() => audit('Approval reset', was.status === 'approved' ? 'Deal terms changed after approval by ' + (was.approver || 'approver') + '; a new approval is needed' : 'Deal terms changed while awaiting ' + (was.approver || 'approver') + '; the request was withdrawn'), 0); }
     d.approval = { status: key ? 'required' : 'none', key, approver: pp.approver };
   }
 }
@@ -54,13 +56,13 @@ function calcChannel() {
   const term = Math.min(5, Math.max(1, Math.round(C.num(d.term, 3))));
   const guaranteed = C.r2(C.num(S.ch.c.minCommit) * term), expected = C.r2(r.rows.slice(0, term).reduce((a, x) => a + x.vorixs, 0));
   const basis = d.commissionBasis || preset.basis || 'all';
-  const cbase = basis === 'software' || basis === 'recurring' ? expected : expected;   // channel revenue is all recurring licensing
   const delivery = C.r2(r.metrics.vorixsY1 * Math.min(1, Math.max(0, C.num(d.deliveryPct, S.cfg.deliveryPct))));
   // Approval rule (decided 16 Dec, toggle): 'always' routes every structure to the top approver; 'floor' only
   // when year-1 Vorixs revenue falls below the minimum set for the deal.
-  const rule = d.channelRule || S.cfg.channelApproval || 'always', minRev = C.num(d.customFloor);
-  const below = rule === 'floor' && r.metrics.vorixsY1 < minRev - 0.005;
-  r.price = { policy: 'custom', rule, minRev, below, approver: top, final: r.metrics.vorixsY1, effDiscount: 0, needsApproval: rule === 'always' || below, esc: 0, term, commission: { preset, rate, basis, contracted: C.r2(cbase * rate), guaranteed: C.r2(guaranteed * rate) }, guaranteed, expected, delivery, net: C.r2(r.metrics.vorixsY1 - delivery - C.r2(r.metrics.vorixsY1 * rate)) };
+  // The minimum is set by Admin/CFO in Pricing settings; a deal can raise it, never lower it (decided 16 Dec).
+  const rule = d.channelRule || S.cfg.channelApproval || 'always', minRev = Math.max(C.num(S.cfg.channelMinimum), C.num(d.customFloor));
+  const below = rule === 'floor' && (r.metrics.vorixsY1 < minRev - 0.005 || r.metrics.vorixsY1 <= 0);
+  r.price = { policy: 'custom', rule, minRev, below, approver: top, final: r.metrics.vorixsY1, effDiscount: 0, needsApproval: rule === 'always' || below, esc: 0, term, commission: { preset, rate, basis: 'guaranteed minimum + collected usage', contracted: C.r2(guaranteed * rate), guaranteed: C.r2(guaranteed * rate), collected: C.r2(C.num(d.collectedToDate) * rate), expectedUsage: C.r2(Math.max(0, expected - guaranteed) * rate) }, guaranteed, expected, delivery, net: C.r2(r.metrics.vorixsY1 - delivery - C.r2(r.metrics.vorixsY1 * rate)) };
   const c = S.ch.c;
   syncApproval(d, r.price, [c.licenseModel, c.revShare, c.unlimitedFee, c.minCommit, c.volumeThreshold, c.volumeDiscount, JSON.stringify(c.segments.map(x => [x.share, x.price, x.wholesale]))]);
   /*@/internal*/
@@ -81,20 +83,20 @@ MV.infra.overview = {
     const lock = !INTERNAL && !S.inf.unlocked;
     const methodFields = cm === 'direct' ? fld('Alternative cryptographic compute cost', i + 'compute.altCost', { hint: 'Measured, a year' }) + fld('Vorixs cryptographic compute cost', i + 'compute.vxCost', { hint: 'Measured, a year' })
       : cm === 'benchmark' ? fld('Cryptographic operations a year', i + 'compute.opsPerYear', { t: 'int' }) + fld('Alternative time per operation (μs)', i + 'compute.altUs', { t: 'num' }) + fld('Vorixs time per operation (μs)', i + 'compute.vxUs', { t: 'num', hint: 'Vorixs reports ~11 μs per packet (company-provided)' }) + fld('Cost per core-hour', i + 'compute.costPerCoreHour', { t: 'num' })
-      : fld('Operator compute and power spend', i + 'compute.eligible', { hint: 'Operator-controlled workloads that encrypt data' });
+      : fld('Operator-paid compute and power spend', i + 'compute.eligible', { hint: 'Only spend the operator pays for, on workloads that encrypt data' });
     return `<div class="intro"><h1>Security that returns capacity.</h1><p>Model operating savings, recovered capacity and tenant security revenue for data centers, AI campuses and network operators.</p></div>` +
       pan('Operator profile', fld('Operator name', 'inf.customer.name', { t: 'text' }) + fld('Industry', 'inf.customer.industry', { t: 'text' }) + fld('Sample scenario', 'inf.demo', { t: 'sel', re: 1, opts: D.infra.map(d => [d.id, d.label]) }) + fld('Operator type', i + 'kind', { t: 'sel', re: 1, opts: KIND }), { lab: 'Assumptions' }) +
-      pan('Capacity and revenue', fld('Operational IT load (MW)', i + 'itLoadMW', { t: 'num' }) + fld('Share of compute the operator controls', i + 'operatorShare', { t: 'pct' }) +
+      pan('Capacity and revenue', fld('Operational IT load (MW)', i + 'itLoadMW', { t: 'num' }) + fld('Share of compute the operator controls', i + 'operatorShare', { t: 'pct', hint: s.kind === 'landlord' ? 'Blank counts none of the tenants’ compute' : '' }) +
         fld('Tenant benefit attributable to the operator', i + 'tenantAttributable', { t: 'chk', re: 1, hint: 'Off: tenant-controlled compute is excluded' }) +
         fld('Monetizable utilization', i + 'utilization', { t: 'pct' }) + fld('Annual billable revenue per MW', i + 'revenuePerMW', { hint: 'Default: CBRE H2 2025 asking rate, $195.94/kW/month' }) + fld('Contribution margin on capacity', i + 'contributionMargin', { t: 'pct', hint: 'Illustrative; use the operator’s figure' }) +
-        fld('Capacity added a year (MW)', i + 'expansionMWPerYear', { t: 'num' }) + fld('Build cost per MW', i + 'buildCostPerMW', { ph: 'Optional', hint: 'Shows the capital-efficiency equivalent' })) +
-      pan('Cryptographic overhead', fld('Compute method', i + 'compute.method', { t: 'sel', re: 1, opts: METH }) + methodFields +
+        fld('Capacity added a year (MW)', i + 'expansionMWPerYear', { t: 'num' }) + fld('Licensed capacity (MW)', i + 'licensedMW', { t: 'num', ph: String(s.itLoadMW || 0), hint: 'Blank: today’s IT load. Growth beyond it is shown, not counted, until a further tranche is agreed' }) + fld('Build cost per MW', i + 'buildCostPerMW', { ph: 'Optional', hint: 'Shows the capital-efficiency equivalent' })) +
+      pan('Cryptographic overhead', fld('Compute method', i + 'compute.method', { t: 'sel', re: 1, opts: METH }) + methodFields + fld('Evidence for compute savings', i + 'conf.compute', { t: 'sel', re: 1, opts: [['illustrative', 'Illustrative (template or estimate)'], ['published', 'Published benchmark'], ['confirmed', 'Confirmed by the operator'], ['measured', 'Measured in evaluation']] }) +
         fld('Affected share of compute', i + 'compute.affected', { t: 'pct' }) + fld('Alternative cryptographic overhead', i + 'compute.altOverhead', { t: 'pct', hint: 'Meta reported ~40% more CPU for one PQ key exchange; not total compute' }) + fld('Avoidable with Vorixs', i + 'compute.avoidable', { t: 'pct', hint: 'Subject to technical validation' }) +
         fld('Share of avoided overhead resold as capacity', i + 'monetizeShare', { t: 'pct', hint: 'The rest counts as cost savings; never both' })) +
       pan('Security operations', fld('Alternative security infrastructure a year', i + 'secInfraAlt', { hint: 'HSMs, PKI, key management, monitoring' }) + fld('Avoidable share', i + 'secInfraAvoid', { t: 'pct' }) +
         fld('Security FTEs, alternative architecture', i + 'fteAlt', { t: 'num' }) + fld('FTEs avoided with Vorixs', i + 'fteAvoided', { t: 'num' }) + fld('Loaded cost per FTE', i + 'fteCost')) +
       pan('Tenant security upsell', fld('Offer post-quantum security to tenants', i + 'tenants.enabled', { t: 'chk', re: 1 }) + (s.tenants.enabled === false ? '' :
-        fld('Tenants', i + 'tenants.count', { t: 'int' }) + fld('Adoption', i + 'tenants.adoption', { t: 'pct' }) + fld('Annual price per tenant', i + 'tenants.price') + fld('Vorixs wholesale per tenant', i + 'tenants.wholesale') + fld('Delivery cost per tenant', i + 'tenants.delivery') + fld('Tenant growth a year', i + 'tenants.growth', { t: 'pct' }))) +
+        fld('Tenants', i + 'tenants.count', { t: 'int' }) + fld('Adoption', i + 'tenants.adoption', { t: 'pct' }) + fld('Annual price per tenant', i + 'tenants.price') + fld('Vorixs wholesale per tenant', i + 'tenants.wholesale', lock ? { ro: 1, hint: 'Proposed by Vorixs; use Adjust to test another figure' } : {}) + fld('Delivery cost per tenant', i + 'tenants.delivery') + fld('Tenant growth a year', i + 'tenants.growth', { t: 'pct' }))) +
       pan('One-time', s.kind === 'greenfield' ? fld('Avoided future retrofit and migration', i + 'retrofitAvoided', { hint: 'Designing post-quantum protection in from day one' }) + fld('Year it would have occurred', i + 'oneTimeYear', { t: 'int' }) : fld('Avoided post-quantum migration', i + 'migrationAvoided') + fld('Year', i + 'oneTimeYear', { t: 'int' })) +
       pan('Vorixs investment', INTERNAL ? `<div class="fld"><label>Annual Vorixs fee<small>Set in Licensing &amp; Pricing</small></label><div class="num" style="text-align:right;font-weight:700;font-size:18px">${esc(money(s.investment.annualFee, { full: true }))}</div></div>` + (s.investment.stepUpFee !== null && s.investment.stepUpFee !== undefined ? `<div class="fld"><label>From year ${esc(s.investment.stepUpYear)}</label><div class="num" style="text-align:right;font-weight:700">${esc(money(s.investment.stepUpFee, { full: true }))}</div></div>` : '')
         : `<p class="note" style="margin-top:0">${lock ? 'Proposed by Vorixs. ' : 'You are adjusting the investment; outputs are marked as not a Vorixs proposal. '}<button class="btn" data-act="unlock-inf" style="min-height:32px;margin-left:6px">${lock ? 'Adjust' : 'Restore proposal'}</button></p>` +
@@ -103,7 +105,7 @@ MV.infra.overview = {
   right() {
     const m = R.metrics, y = R.rows;
     const hero = `<section class="hero"><span class="lab">Annual net value to the operator · recurring</span><div class="big${sgn(m.annualNet)}">${esc(money(m.annualNet))}</div><p>${esc(m.annualNet >= 0 ? `Recurring value after the Vorixs investment${m.paybackRecurring ? `; pays back in ${m.paybackRecurring} months on recurring value alone` : ''}.` : 'At these assumptions recurring value does not yet cover the investment.')}</p>
-      <div class="row"><div><span class="lab">Recovered capacity</span><b>${esc((m.recoveredMW || 0).toFixed(2))} MW</b></div><div><span class="lab">Revenue capacity unlocked</span><b>${esc(money(m.revenueUnlocked))}</b></div><div><span class="lab">${m.capexEquivalent !== null ? 'Build-cost equivalent' : 'Tenant security ARR'}</span><b>${esc(money(m.capexEquivalent !== null ? m.capexEquivalent : m.tenantARR))}</b></div><div><span class="lab">One-time avoided (separate)</span><b>${esc(money(R.oneTime))}</b></div></div></section>`;
+      <div class="row"><div><span class="lab">Recovered capacity</span><b>${esc((m.recoveredMW || 0).toFixed(2))} MW</b></div><div><span class="lab">Billable revenue if all resold</span><b>${esc(money(m.revenueUnlocked))}</b><small>${esc('Model counts ' + money(m.resoldRevenue || 0) + ' resold')}</small></div><div><span class="lab">${m.capexEquivalent !== null ? 'Build-cost equivalent' : 'Tenant security ARR'}</span><b>${esc(money(m.capexEquivalent !== null ? m.capexEquivalent : m.tenantARR))}</b></div><div><span class="lab">One-time avoided (separate)</span><b>${esc(money(R.oneTime))}</b></div></div></section>`;
     const L2 = id => (R.lines.find(l => l.id === id) || { annual: 0 }).annual;
     const k = [['Operating savings', C.r2(L2('compute') + L2('secinfra') + L2('fte')), 'Compute, power, security infrastructure, staffing'], ['Recovered capacity contribution', L2('capacity'), 'Capacity resold, after margin'], ['Tenant security contribution', L2('tenant'), 'Upsell, after Vorixs wholesale and delivery'], ['Annual Vorixs investment', m.annualInvestment, y[0].fee !== m.annualInvestment ? 'Steady state; year 1 ' + money(y[0].fee) : 'Fee + support'], ['Annual net value', m.annualNet, 'Recurring, run-rate'], ['Three-year net value', m.threeYear, 'Includes one-time and ramp']];
     const kp = `<div class="kpis" style="margin-top:16px">${k.map(([l, v, s2], i) => `<div><span class="lab">${esc(l)}</span><b class="${i === 3 ? '' : v > 0 ? 'pos' : sgn(v)}">${esc(money(v))}</b><small>${esc(s2)}</small></div>`).join('')}</div>`;
@@ -156,7 +158,7 @@ MV.channel.overview = {
       pan('Segments and pricing', segs) +
       pan('Commercial structure', (lock ? `<p class="note" style="margin-top:0">Proposed by Vorixs. <button class="btn" data-act="unlock-ch" style="min-height:32px;margin-left:6px">Adjust</button></p>` : !INTERNAL ? `<p class="note" style="margin-top:0">You are adjusting the structure; outputs are marked as not a Vorixs proposal. <button class="btn" data-act="unlock-ch" style="min-height:32px;margin-left:6px">Restore proposal</button></p>` : '') +
         fld('License model', p + 'licenseModel', { t: 'sel', re: 1, opts: LMODEL, ro: lock }) + (c.licenseModel === 'revshare' ? fld('Vorixs revenue share', p + 'revShare', { t: 'pct', ro: lock }) : '') + (c.licenseModel === 'unlimited' ? fld('Flat annual fee', p + 'unlimitedFee', { ro: lock }) : '') +
-        fld('Minimum annual commitment', p + 'minCommit', { ro: lock, ph: 'None' }) + (c.licenseModel === 'wholesale' ? fld('Volume discount threshold', p + 'volumeThreshold', { t: 'int', ph: 'None', ro: lock, hint: 'Adopting customers' }) + fld('Volume discount', p + 'volumeDiscount', { t: 'pct', ro: lock }) : '') +
+        fld('Minimum annual commitment', p + 'minCommit', { ro: lock, ph: 'None' }) + fld('Territory', p + 'territory', { t: 'text', ro: lock, ph: 'To be agreed' }) + (c.licenseModel === 'wholesale' ? fld('Volume discount threshold', p + 'volumeThreshold', { t: 'int', ph: 'None', ro: lock, hint: 'Adopting customers' }) + fld('Volume discount', p + 'volumeDiscount', { t: 'pct', ro: lock }) : '') +
         fld('Partner enablement cost (one-time)', p + 'enablementCost', { hint: 'Integration, training, launch' }));
   },
   right() {
@@ -189,7 +191,7 @@ MV.channel.pricing = {
     const cfg = S.cfg;
     return pan('Distribution deal terms', fld('Contract term', 'deal.term', { t: 'sel', num: 1, opts: [[1, '1 year'], [2, '2 years'], [3, '3 years'], [4, '4 years'], [5, '5 years']] }) + fld('Commission', 'deal.commission', { t: 'sel', opts: cfg.commissionPresets.map(p => [p.id, p.label + ' · ' + pct(p.rate)]) }) + fld('Commission rate override', 'deal.commissionRate', { t: 'pct', ph: 'Preset' }) + fld('Vorixs delivery cost (% of revenue)', 'deal.deliveryPct', { t: 'pct' }) +
       fld('Approval rule', 'deal.channelRule', { t: 'sel', re: 1, opts: [['always', 'Always top approver (custom pricing)'], ['floor', 'Only below a minimum Vorixs revenue']] }) +
-      ((S.deal.channelRule || S.cfg.channelApproval) === 'floor' ? fld('Minimum annual Vorixs revenue', 'deal.customFloor', { hint: 'Year-1 Vorixs fees below this need top approval' }) : '') +
+      ((S.deal.channelRule || S.cfg.channelApproval) === 'floor' ? fld('Minimum annual Vorixs revenue for this deal', 'deal.customFloor', { ph: money(C.num(S.cfg.channelMinimum), { full: true }), hint: `Settings minimum ${money(C.num(S.cfg.channelMinimum), { full: true })}; this deal can raise it, not lower it. Below it needs top approval` }) : '') + fld('Revenue collected to date', 'deal.collectedToDate') +
       '<p class="note">OEM and distribution pricing is custom under the spec. Choose whether every structure goes to the top approver or only those below a minimum. The wholesale fee, revenue share, minimum and volume terms are set in Overview → Commercial structure.</p>', { lab: 'Internal · not in customer sessions or exports' });
     /*@/internal*/
     /*@customer*/
@@ -201,7 +203,7 @@ MV.channel.pricing = {
     const cust = pan('What the partner pays Vorixs', kv2([['License model', LMODEL.find(x => x[0] === R.model)[1]], ['Minimum annual commitment', C.num(S.ch.c.minCommit) ? money(S.ch.c.minCommit, { full: true }) : 'None'], ['Vorixs fees · year 1', m.vorixsY1], ['Vorixs fees · year 3', m.vorixsY3], ['Vorixs fees · five years', m.vorixs5, 'tot']]), { lab: 'Commercial structure' });
     /*@internal*/
     const p = R.price, a = S.deal.approval;
-    return pan('Vorixs economics', kv2([['Downstream ARR to Vorixs · year 1', m.vorixsY1], ['Downstream ARR to Vorixs · year 3', m.vorixsY3], ['Guaranteed over the term (minimum × ' + p.term + ' yrs)', p.guaranteed], ['Expected over the term', p.expected, 'tot'], ['Commission on expected contracted revenue (' + pct(p.commission.rate) + ', ' + p.commission.basis + ')', -p.commission.contracted], ['of which on the guaranteed minimum', -p.commission.guaranteed], ['Vorixs delivery cost · year 1', -p.delivery], ['Net to Vorixs · year 1', p.net, 'tot']]) + '<p class="note">Partner revenue is never counted as Vorixs revenue.</p>', { lab: 'Internal economics' }) +
+    return pan('Vorixs economics', kv2([['Downstream ARR to Vorixs · year 1', m.vorixsY1], ['Downstream ARR to Vorixs · year 3', m.vorixsY3], ['Guaranteed over the term (minimum × ' + p.term + ' yrs)', p.guaranteed], ['Expected over the term', p.expected, 'tot'], ['Commission on the guaranteed minimum (' + pct(p.commission.rate) + ')', -p.commission.guaranteed], ['Commission on usage collected to date', -p.commission.collected], ['Further commission if expected usage above the minimum is collected', -p.commission.expectedUsage], ['Vorixs delivery cost · year 1', -p.delivery], ['Net to Vorixs · year 1', p.net, 'tot']]) + '<p class="note">Partner revenue is never counted as Vorixs revenue.</p>', { lab: 'Internal economics' }) +
       pan('Approval', approvalBlock(a, '<p class="note">' + (p.rule === 'floor' ? (p.below ? `Year-1 Vorixs revenue ${esc(money(p.final))} is below the ${esc(money(p.minRev))} minimum: ${esc(p.approver)} approval.` : `Year-1 Vorixs revenue ${esc(money(p.final))} meets the ${esc(money(p.minRev))} minimum.`) : 'Custom distribution structure: ' + esc(p.approver) + ' approval.') + ' Until approved, customer outputs are marked DRAFT.</p>'), { lab: 'Discount governance' }) + cust;
     /*@/internal*/
     /*@customer*/
@@ -217,7 +219,7 @@ function modeSummaryParts() {
   if (S.mode === 'infra') {
     const L2 = id => (R.lines.find(l => l.id === id) || { annual: 0 }).annual;
     return { who, scope: S.inf.scope || 'Critical infrastructure license', headline: `${money(m.annualNet)} of annual net value, ${(m.recoveredMW || 0).toFixed(2)} MW of recovered capacity`,
-      figs: [['Annual operating savings', C.r2(L2('compute') + L2('secinfra') + L2('fte'))], ['Recovered capacity contribution', L2('capacity')], ['Tenant security contribution', L2('tenant')], ['One-time avoided expenditure', R.oneTime], ['Proposed annual Vorixs investment', m.annualInvestment], ['Net annual value', m.annualNet], ['Three-year net financial impact', m.threeYear], ['Revenue capacity unlocked', m.revenueUnlocked]],
+      figs: [['Annual operating savings', C.r2(L2('compute') + L2('secinfra') + L2('fte'))], ['Recovered capacity contribution', L2('capacity')], ['Tenant security contribution', L2('tenant')], ['One-time avoided expenditure', R.oneTime], ['Proposed annual Vorixs investment', m.annualInvestment], ['Net annual value', m.annualNet], ['Three-year net financial impact', m.threeYear], ['Billable revenue if all resold (not in totals)', m.revenueUnlocked]],
       text: `Embedding Vorixs is modeled to avoid cryptographic overhead the alternative security architecture would add, returning ${(m.recoveredMW || 0).toFixed(2)} MW of usable capacity, lowering operating cost and enabling a tenant security offering. Capital efficiency, compute economics and tenant commercialization are shown separately and never counted twice.`,
       assumptions: [['Operational IT load', S.inf.s.itLoadMW + ' MW'], ['Operator-attributable share', pct(R.metrics.effectiveShare)], ['Revenue per MW (published reference)', money(S.inf.s.revenuePerMW, { full: true })], ['Alternative overhead × avoidable', pct(S.inf.s.compute.altOverhead) + ' × ' + pct(S.inf.s.compute.avoidable)], ['Share of avoided overhead resold', pct(S.inf.s.monetizeShare)], ['Tenant adoption', pct(S.inf.s.tenants.adoption)]] };
   }

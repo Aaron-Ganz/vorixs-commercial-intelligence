@@ -3,7 +3,6 @@
 
   const CASES = ['conservative', 'base', 'upside'];
 
-  // Spec §5 — published vendor pricing references (list prices, not negotiated prices)
   const vendorRefs = [
     { id: 'aembit-agent', verified: '2026-12-16', status: 'Verified', source: 'aembit.io/pricing (page updated Nov 2026): Agentic AI Teams $20/agent/mo, 10 agents growing to 500', vendor: 'Aembit', product: 'Agentic AI Teams', capability: 'Agent identity', unit: 'agent/month', price: 20, annual: 240, url: 'https://aembit.io/pricing/', group: 'agent-identity' },
     { id: 'aembit-workload', verified: '2026-12-16', status: 'Verified', source: 'aembit.io/pricing (page updated Nov 2026): Workload IAM Teams $20/workload/mo, 10 workloads growing to 50', vendor: 'Aembit', product: 'Workload IAM Teams', capability: 'Workload identity', unit: 'workload/month', price: 20, annual: 240, url: 'https://aembit.io/pricing/', group: 'agent-identity' },
@@ -23,7 +22,6 @@
     { id: 'entra-suite', verified: '2026-12-16', status: 'Verified', source: 'Microsoft Entra pricing page: Entra Suite $12.00 per user per month, paid yearly (unchanged in July 2026)', vendor: 'Microsoft', product: 'Entra Suite', capability: 'Workforce identity', unit: 'user/month', price: 12, annual: 144, url: 'https://www.microsoft.com/en-us/security/business/microsoft-entra-pricing', group: 'workforce' }
   ].map(r => Object.assign({ currency: 'USD', region: 'US', cls: 'published', status: 'Pending verification', verified: '', overlap: 'Requires technical validation', notes: 'Published list price; not a negotiated enterprise price.' }, r));
 
-  // [id, category, unit, low, base, high, capability group]
   const t = (rows, lib) => rows.map(([id, cat, unit, low, base, high, group]) => ({ id, lib, cat, unit, low, base, high, group, cls: 'illustrative' }));
 
   const cryptoInfra = t([
@@ -119,7 +117,6 @@
     { id: 'audit-prep', label: 'Annual audit evidence preparation', unit: 'hours', low: 40, base: 160, high: 500 }
   ];
 
-  // Spec §7, §9, §10 (Module C, compute) — scenario assumptions by case
   const caseAssumptions = {
     conservative: { engFte: 175000, extRate: 125, hours: 1800, migAvoid: 0.25, computeAvoid: 0.10, altOverhead: 0.10, secFte: 160000, fteAvoided: 0.5, toolingAvoid: 0.10, riskProb: 0.02, riskReduction: 0.10, adoption: 0.05, contribMargin: 0.50, agentGrowth: 0.25, multiple: 8 },
     base:         { engFte: 225000, extRate: 175, hours: 1800, migAvoid: 0.50, computeAvoid: 0.25, altOverhead: 0.20, secFte: 185000, fteAvoided: 1,   toolingAvoid: 0.25, riskProb: 0.05, riskReduction: 0.25, adoption: 0.15, contribMargin: 0.70, agentGrowth: 0.50, multiple: 12 },
@@ -133,14 +130,12 @@
     { id: 'hyper', label: 'Hypergrowth', rate: 2.00 }
   ];
 
-  // Spec §12 — published research (verify against newest edition before external use)
   const breachRefs = [
     { id: 'ibm-global', label: 'IBM Cost of a Data Breach 2025: global average', value: 4440000 },
     { id: 'ibm-us', label: 'IBM Cost of a Data Breach 2025: US average', value: 10220000 },
     { id: 'ibm-health', label: 'IBM Cost of a Data Breach 2025: healthcare average', value: 7420000 }
   ].map(r => Object.assign({ cls: 'research', url: 'https://www.ibm.com/think/x-force/2025-cost-of-a-data-breach-navigating-ai', status: 'Pending verification' }, r));
 
-  // Market references for the critical infrastructure model (published; not Vorixs claims)
   const marketRefs = [
     { id: 'cbre-colo', label: 'CBRE North America Data Center Trends H2 2025: average asking rate $195.94 per kW per month (250–500 kW, primary markets)', value: 2351280, unit: 'per MW per year', url: 'https://www.cbre.com/insights/books/north-america-data-center-trends-h2-2025', note: 'Wholesale colocation asking rate; the operator\'s own billable revenue per MW should replace it.' },
     { id: 'uptime-pue', label: 'Uptime Institute Global Data Center Survey 2026: industry average annual PUE 1.52', url: 'https://intelligence.uptimeinstitute.com/resource/uptime-institute-global-data-center-survey-2025', note: 'Context for power-cost estimates.' },
@@ -155,18 +150,17 @@
     { id: 'vx-deploy', label: 'Vorixs: remote deployment in hours, one engineer, no new hardware', cls: 'vorixs', note: 'Company-provided product information; subject to deployment-specific validation.' }
   ];
 
-  // Spec §13 — hypothetical archetypes. investment = proposed annual Vorixs investment for demo scenarios.
   const archetypes = {
-    'growth-saas':   { label: 'Growth-stage SaaS', revenue: 25e6,  devices: 250,   agents: 100,  apps: 20,  compute: 500e3, migration: 150e3, altFte: 0.5, investment: 50e3,  breach: 'ibm-us' },
-    'midmarket-saas':{ label: 'Mid-market SaaS', revenue: 100e6, devices: 1000,  agents: 500,  apps: 50,  compute: 2e6,   migration: 500e3, altFte: 1,   investment: 150e3, breach: 'ibm-us' },
-    'ent-software':  { label: 'Enterprise software', revenue: 300e6, devices: 3000,  agents: 2000, apps: 150, compute: 5e6,   migration: 1.5e6, altFte: 2,   investment: 250e3, breach: 'ibm-us' },
-    'ai-native':     { label: 'AI-native platform', revenue: 250e6, devices: 1000,  agents: 5000, apps: 75,  compute: 15e6,  migration: 1e6,   altFte: 3,   investment: 250e3, breach: 'ibm-us' },
-    'health-tech':   { label: 'Healthcare technology', revenue: 250e6, devices: 3000,  agents: 1000, apps: 150, compute: 3e6,   migration: 1.5e6, altFte: 2,   investment: 150e3, breach: 'ibm-health' },
-    'health-svcs':   { label: 'Healthcare services', revenue: 500e6, devices: 5000,  agents: 500,  apps: 200, compute: 2e6,   migration: 2e6,   altFte: 2,   investment: 250e3, breach: 'ibm-health' },
-    'fin-services':  { label: 'Financial services', revenue: 500e6, devices: 4000,  agents: 2000, apps: 250, compute: 5e6,   migration: 3e6,   altFte: 3,   investment: 250e3, breach: 'ibm-us' },
-    'large-ent':     { label: 'Large enterprise', revenue: 1e9,   devices: 10000, agents: 5000, apps: 500, compute: 10e6,  migration: 5e6,   altFte: 5,   investment: 500e3, breach: 'ibm-us' },
-    'crit-infra':    { label: 'Critical infrastructure', revenue: 1e9, devices: 10000, agents: 2000, apps: 300, compute: 100e6, migration: 10e6, altFte: 5, investment: 500e3, breach: 'ibm-us', custom: true },
-    'msp':           { label: 'MSP / MSSP', revenue: 100e6, devices: 1000, agents: 500, apps: 50, compute: 2e6, migration: 500e3, altFte: 1, investment: 150e3, breach: 'ibm-us', custom: true }
+    'growth-saas':   { label: 'Growth-stage SaaS', revenue: 25e6,  devices: 250,   agents: 100,  apps: 20,  compute: 500e3, migration: 150e3, altFte: 0.5, breach: 'ibm-us' },
+    'midmarket-saas':{ label: 'Mid-market SaaS', revenue: 100e6, devices: 1000,  agents: 500,  apps: 50,  compute: 2e6,   migration: 500e3, altFte: 1,   breach: 'ibm-us' },
+    'ent-software':  { label: 'Enterprise software', revenue: 300e6, devices: 3000,  agents: 2000, apps: 150, compute: 5e6,   migration: 1.5e6, altFte: 2,   breach: 'ibm-us' },
+    'ai-native':     { label: 'AI-native platform', revenue: 250e6, devices: 1000,  agents: 5000, apps: 75,  compute: 15e6,  migration: 1e6,   altFte: 3,   breach: 'ibm-us' },
+    'health-tech':   { label: 'Healthcare technology', revenue: 250e6, devices: 3000,  agents: 1000, apps: 150, compute: 3e6,   migration: 1.5e6, altFte: 2,   breach: 'ibm-health' },
+    'health-svcs':   { label: 'Healthcare services', revenue: 500e6, devices: 5000,  agents: 500,  apps: 200, compute: 2e6,   migration: 2e6,   altFte: 2,   breach: 'ibm-health' },
+    'fin-services':  { label: 'Financial services', revenue: 500e6, devices: 4000,  agents: 2000, apps: 250, compute: 5e6,   migration: 3e6,   altFte: 3,   breach: 'ibm-us' },
+    'large-ent':     { label: 'Large enterprise', revenue: 1e9,   devices: 10000, agents: 5000, apps: 500, compute: 10e6,  migration: 5e6,   altFte: 5,   breach: 'ibm-us' },
+    'crit-infra':    { label: 'Critical infrastructure', revenue: 1e9, devices: 10000, agents: 2000, apps: 300, compute: 100e6, migration: 10e6, altFte: 5, breach: 'ibm-us', custom: true },
+    'msp':           { label: 'MSP / MSSP', revenue: 100e6, devices: 1000, agents: 500, apps: 50, compute: 2e6, migration: 500e3, altFte: 1, breach: 'ibm-us', custom: true }
   };
 
   const capabilities = ['Endpoint protection', 'Network security', 'Disk encryption', 'Data-level encryption', 'Encryption in transit', 'Post-quantum cryptographic protection', 'Agent identity', 'Agent authorization', 'Credential management', 'Key management', 'Certificate management', 'Access monitoring', 'Threat detection', 'Incident response', 'Governance and auditability'];
