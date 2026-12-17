@@ -94,6 +94,7 @@ Consequence to review: with the budgeted-only basis and today's tier floors, the
 | 37 | Claims wording | Kept as is. |
 | 38 | Commercial terms on the proposal | Left off: payment, contract and renewal terms read "to be agreed". |
 | 39 | Client versions | Every save of a client scenario on the deal desk is kept as a new dated version with who saved it; earlier versions can be reopened, and saving a reopened version adds a new one. In Supabase (phase B) versions are append-only for everyone, the admin included. Customer-site versions are not collected. |
+| 39a | Automatic client copies | Whenever a proposal, summary or model is downloaded, printed or copied from the deal desk for a named client, a version is kept automatically (marked Automatic) unless the latest version is identical. Samples are skipped. |
 | 40 | Price basis | The proposed price is always calculated on the Base case; Conservative and Upside change the value shown, never the fee (enterprise, PE entry fees, infrastructure). |
 | 41 | Showing EV early | Any deal lead may show EBITDA vs plan and EV before budget confirmation (unchanged). |
 | 42 | Placeholders | Customizable in Pricing settings: approval bands (start 10% / 20%), below-floor rule (start: CEO), channel minimum (start $0), proposal validity in days and default Vorixs contact (blank: not shown; a deal can name its own contact). |

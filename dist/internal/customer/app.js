@@ -1252,8 +1252,8 @@ document.addEventListener('click', async e => {
   if (a === 'unlock-ch') { const f = S.ch; if (!f.unlocked) { f.proposal = clone(f.c); f.unlocked = true; } else { if (f.proposal) f.c = f.proposal; f.unlocked = false; } renderMain(); return; }
   if (a === 'addseg') { S.ch.c.segments.push({ id: 's-' + Date.now().toString(36), label: 'New segment', share: 0, price: 10000, wholesale: 4000, delivery: 2000 }); audit('Segment added', ''); renderMain(); return; }
   if (a === 'rmseg') { const x = S.ch.c.segments.splice(+b.dataset.i, 1)[0]; audit('Segment removed', x.label); renderMain(); return; }
-  if (a === 'print-deck') { printDeck(); return; }
-  if (a === 'dl-deck') { await download('Vorixs-proposal-' + analysisId() + '.html', proposalFile()); return; }
+  if (a === 'print-deck') { printDeck();  return; }
+  if (a === 'dl-deck') { await download('Vorixs-proposal-' + analysisId() + '.html', proposalFile());  return; }
   if (a === 'display') { S.display = v; refresh(); return; }
   if (a === 'set') { setp(S, b.dataset.p, v); audit('Method', (b.dataset.p) + ' → ' + v); renderMain(); return; }
   if (a === 'lib') { S.lib = v; refresh(); return; }
@@ -1273,9 +1273,9 @@ document.addEventListener('click', async e => {
   }
   if (a === 'agentdemo') { const x = D.agentExample; Object.assign(S.ent.agents, { current: x.current, growth: x.growth, price: x.price, listDiscount: 0, cap: null, basis: 'per-agent', avoidable: x.avoidable }); audit('Preset', 'Spec agent example'); renderMain(); toast('Spec example loaded: license is set separately'); return; }
   if (a === 'msp-preset') { Object.assign(S.ent.revenue, clone(D.mspModel)); S.ent.modules.revenue = true; audit('Preset', 'Illustrative MSP distribution'); renderMain(); return; }
-  if (a === 'dl-html') { await download('Vorixs-financial-summary.html', summaryHtml()); return; }
-  if (a === 'dl-csv') { await download('Vorixs-model.csv', csvModel()); return; }
-  if (a === 'copy-sum') { try { await navigator.clipboard.writeText(summaryText()); audit('Export', 'Summary copied'); toast('Summary copied'); } catch (_) { toast('Copy was blocked by the browser'); } return; }
+  if (a === 'dl-html') { await download('Vorixs-financial-summary.html', summaryHtml());  return; }
+  if (a === 'dl-csv') { await download('Vorixs-model.csv', csvModel());  return; }
+  if (a === 'copy-sum') { try { await navigator.clipboard.writeText(summaryText()); audit('Export', 'Summary copied'); toast('Summary copied');  } catch (_) { toast('Copy was blocked by the browser'); } return; }
   if (a === 'dlg-x') { $('dlg').close(); return; }
   if (a === 'disc-tool') { const d = S.ent.discovery || {}; if (!d.tooling || !C.num(d.toolingAmt)) { toast('Enter the tooling and its estimated annual cost first'); return; } S.ent.secops.tooling.push({ id: 'disc-' + Date.now().toString(36), label: String(d.tooling).slice(0, 80), group: 'other', amount: C.num(d.toolingAmt), status: 'unvalidated', avoid: 0, conf: 'illustrative' }); audit('Discovery', 'Added tooling under consideration: ' + d.tooling); toast('Added as an unvalidated cost in Security operations'); d.tooling = ''; d.toolingAmt = null; renderMain(); return; }
   if (a === 'unlock') { const e = S.ent; if (!e.investmentUnlocked) { e.proposal = clone(e.investment); e.investmentUnlocked = true; } else { if (e.proposal) e.investment = e.proposal; e.investmentUnlocked = false; } renderMain(); return; }

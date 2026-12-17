@@ -1494,8 +1494,8 @@ document.addEventListener('click', async e => {
   if (a === 'unlock-ch') { const f = S.ch; if (!f.unlocked) { f.proposal = clone(f.c); f.unlocked = true; } else { if (f.proposal) f.c = f.proposal; f.unlocked = false; } renderMain(); return; }
   if (a === 'addseg') { S.ch.c.segments.push({ id: 's-' + Date.now().toString(36), label: 'New segment', share: 0, price: 10000, wholesale: 4000, delivery: 2000 }); audit('Segment added', ''); renderMain(); return; }
   if (a === 'rmseg') { const x = S.ch.c.segments.splice(+b.dataset.i, 1)[0]; audit('Segment removed', x.label); renderMain(); return; }
-  if (a === 'print-deck') { printDeck(); return; }
-  if (a === 'dl-deck') { await download('Vorixs-proposal-' + analysisId() + '.html', proposalFile()); return; }
+  if (a === 'print-deck') { printDeck(); await autoKeep('Proposal printed'); return; }
+  if (a === 'dl-deck') { await download('Vorixs-proposal-' + analysisId() + '.html', proposalFile()); await autoKeep('Proposal downloaded'); return; }
   if (a === 'display') { S.display = v; refresh(); return; }
   if (a === 'set') { setp(S, b.dataset.p, v); audit('Method', (b.dataset.p) + ' → ' + v); renderMain(); return; }
   if (a === 'lib') { S.lib = v; refresh(); return; }
@@ -1515,9 +1515,9 @@ document.addEventListener('click', async e => {
   }
   if (a === 'agentdemo') { const x = D.agentExample; Object.assign(S.ent.agents, { current: x.current, growth: x.growth, price: x.price, listDiscount: 0, cap: null, basis: 'per-agent', avoidable: x.avoidable }); audit('Preset', 'Spec agent example'); renderMain(); toast('Spec example loaded: license is set separately'); return; }
   if (a === 'msp-preset') { Object.assign(S.ent.revenue, clone(D.mspModel)); S.ent.modules.revenue = true; audit('Preset', 'Titan illustrative distribution' || 'Illustrative MSP distribution'); renderMain(); return; }
-  if (a === 'dl-html') { await download('Vorixs-financial-summary.html', summaryHtml()); return; }
-  if (a === 'dl-csv') { await download('Vorixs-model.csv', csvModel()); return; }
-  if (a === 'copy-sum') { try { await navigator.clipboard.writeText(summaryText()); audit('Export', 'Summary copied'); toast('Summary copied'); } catch (_) { toast('Copy was blocked by the browser'); } return; }
+  if (a === 'dl-html') { await download('Vorixs-financial-summary.html', summaryHtml()); await autoKeep('Summary downloaded'); return; }
+  if (a === 'dl-csv') { await download('Vorixs-model.csv', csvModel()); await autoKeep('Model exported'); return; }
+  if (a === 'copy-sum') { try { await navigator.clipboard.writeText(summaryText()); audit('Export', 'Summary copied'); toast('Summary copied'); await autoKeep('Summary copied'); } catch (_) { toast('Copy was blocked by the browser'); } return; }
   if (a === 'dlg-x') { $('dlg').close(); return; }
   if (a === 'disc-tool') { const d = S.ent.discovery || {}; if (!d.tooling || !C.num(d.toolingAmt)) { toast('Enter the tooling and its estimated annual cost first'); return; } S.ent.secops.tooling.push({ id: 'disc-' + Date.now().toString(36), label: String(d.tooling).slice(0, 80), group: 'other', amount: C.num(d.toolingAmt), status: 'unvalidated', avoid: 0, conf: 'illustrative' }); audit('Discovery', 'Added tooling under consideration: ' + d.tooling); toast('Added as an unvalidated cost in Security operations'); d.tooling = ''; d.toolingAmt = null; renderMain(); return; }
   if (a === 'unlock') { const e = S.ent; if (!e.investmentUnlocked) { e.proposal = clone(e.investment); e.investmentUnlocked = true; } else { if (e.proposal) e.investment = e.proposal; e.investmentUnlocked = false; } renderMain(); return; }
@@ -1547,16 +1547,8 @@ document.addEventListener('click', async e => {
       <div class="acts"><button class="btn" data-act="dlg-x">Cancel</button><button class="btn pri" data-act="save-ok">Save version</button></div>`); return; }
   if (a === 'save-ok') {
     const client = $('sv-client').value.trim().slice(0, 200), name = ($('sv-name').value.trim() || client || 'Untitled').slice(0, 200), note = $('sv-note').value.trim().slice(0, 500);
-    const sep = $('sv-new') && $('sv-new').checked, head0 = !sep && SAVED.find(x => x.id === S.curId);
-    const id = head0 ? head0.id : 's-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), now = Date.now();
-    const data = JSON.stringify({ ent: S.ent, pf: S.pf, deal: S.deal, deals: S.deals, inf: S.inf, ch: S.ch, aud: audOf() });
-    const vid = 'v-' + now.toString(36) + Math.random().toString(36).slice(2, 6);
-    const ver = { at: now, by: ME || '', note, client, name, mode: S.mode, aud: audOf(), data };
-    const head = { name, client, mode: S.mode, aud: audOf(), data, updatedAt: now, by: ME || '', createdAt: head0 ? (head0.createdAt || head0.updatedAt || now) : now, createdBy: head0 ? (head0.createdBy || head0.by || '') : (ME || ''), versions: (head0 && head0.versions || (head0 ? 1 : 0)) + 1, lastNote: note, lastVersion: vid };
-    S.curId = id; S.curName = name; S.curVer = vid;
-    if (DB) { try { await DB.doc('scenarios/' + id + '/versions/' + vid).set(ver); await DB.doc('scenarios/' + id).set(head); toast('Saved version ' + head.versions + ' of ' + name); } catch (_) { toast('Save failed; nothing was changed'); return; } }
-    else { SAVED = SAVED.filter(x => x.id !== id).concat([Object.assign({ id }, head)]); (SAVEDV[id] = SAVEDV[id] || []).push(Object.assign({ id: vid }, ver)); toast('Saved for this session only'); }
-    audit('Client version saved', `${client || name} · version ${head.versions}${note ? ' · ' + note : ''}`); $('dlg').close(); return; }
+    const ok = await saveVersion({ client, name, note, separate: $('sv-new') && $('sv-new').checked });
+    if (ok) $('dlg').close(); return; }
   if (a === 'open') { openScenarios(); return; }
   if (a === 'hist') { openHistory(v); return; }
   if (a === 'load' || a === 'load-ver') {
@@ -1565,7 +1557,7 @@ document.addEventListener('click', async e => {
     let d; try { d = JSON.parse(src.data); } catch (_) { toast('That saved scenario could not be read'); return; }
     S.ent = migrateEnt(d.ent); S.pf = Object.assign(newPf(d.pf && d.pf.id || 'pf-a'), d.pf || {}); if (d.deal) S.deal = Object.assign(newDeal(S.ent.archetype, S.cfg), d.deal); if (d.deals) S.deals = Object.fromEntries(Object.entries(d.deals).map(([k, y]) => [k, Object.assign({ policy: S.cfg.pricingPolicy || 'hybrid' }, y)])); if (d.inf) S.inf = d.inf; if (d.ch) S.ch = d.ch;
     S.mode = src.mode || x.mode; S.aud = d.aud || MODE_AUD[S.mode]; S.curId = x.id; S.curName = x.name; S.curVer = a === 'load-ver' ? vid : (x.lastVersion || ''); S.view = 'overview';
-    audit(a === 'load-ver' ? 'Client version opened' : 'Scenario opened', x.name + (a === 'load-ver' ? ' · version of ' + new Date(src.at).toLocaleString('en-US') : '')); $('dlg').close(); renderMain();
+    audit(a === 'load-ver' ? 'Client version opened' : 'Scenario opened', x.name + (a === 'load-ver' ? ' · version of ' + new Date(src.at).toLocaleString('en-US') : '')); $('dlg').close(); renderMain(); KEPT_JSON = stateJSON();
     if (a === 'load-ver') toast('Opened an earlier version. Saving adds it as a new version; nothing is overwritten.');
     return; }
   if (a === 'dup') { S.curId = null; if (S.mode === 'enterprise') S.ent.customer.name = (S.ent.customer.name || 'Scenario') + ' (copy)'; else if (S.mode === 'infra') S.inf.customer.name += ' (copy)'; else if (S.mode === 'channel') S.ch.customer.name += ' (copy)'; else S.pf.label = S.pf.label + ' (copy)'; audit('Scenario duplicated', S.mode === 'enterprise' ? S.ent.customer.name : S.pf.label); renderMain(); toast('Duplicated. Save to keep it'); return; }
@@ -1590,6 +1582,31 @@ async function saveLib() {
 
 // ---------- Client versions: helpers ----------
 let SAVEDV = {};   // versions kept for this session when the team database is not available
+let KEPT_JSON = '';   // the state as last opened or saved, so an unchanged export adds no version
+const stateJSON = () => JSON.stringify({ ent: S.ent, pf: S.pf, deal: S.deal, deals: S.deals, inf: S.inf, ch: S.ch, aud: audOf() });
+// One save path for Save and for automatic copies: always a new version; the scenario head points at the latest.
+async function saveVersion({ client, name, note, separate, auto }) {
+  const head0 = !separate && SAVED.find(x => x.id === S.curId);
+  const id = head0 ? head0.id : 's-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), now = Date.now();
+  const data = stateJSON(), vid = 'v-' + now.toString(36) + Math.random().toString(36).slice(2, 6);
+  const ver = { at: now, by: ME || '', note, client, name, mode: S.mode, aud: audOf(), data, auto: !!auto };
+  const head = { name, client, mode: S.mode, aud: audOf(), data, updatedAt: now, by: ME || '', createdAt: head0 ? (head0.createdAt || head0.updatedAt || now) : now, createdBy: head0 ? (head0.createdBy || head0.by || '') : (ME || ''), versions: (head0 && head0.versions || (head0 ? 1 : 0)) + 1, lastNote: note, lastVersion: vid };
+  if (DB) { try { await DB.doc('scenarios/' + id + '/versions/' + vid).set(ver); await DB.doc('scenarios/' + id).set(head); } catch (_) { toast(auto ? 'The automatic client copy could not be saved' : 'Save failed; nothing was changed'); return false; } }
+  else { SAVED = SAVED.filter(x => x.id !== id).concat([Object.assign({ id }, head)]); (SAVEDV[id] = SAVEDV[id] || []).push(Object.assign({ id: vid }, ver)); }
+  if (!head0 || !SAVED.some(x => x.id === id)) SAVED = SAVED.filter(x => x.id !== id).concat([Object.assign({ id }, head)]);
+  else SAVED = SAVED.map(x => x.id === id ? Object.assign({ id }, head) : x);
+  S.curId = id; S.curName = name; S.curVer = vid; KEPT_JSON = data;
+  audit(auto ? 'Client copy kept automatically' : 'Client version saved', `${client || name} · version ${head.versions}${note ? ' · ' + note : ''}`);
+  toast(auto ? `${note}: kept as version ${head.versions} of ${name}` : (DB ? 'Saved version ' + head.versions + ' of ' + name : 'Saved for this session only'));
+  return true;
+}
+// Decided 16 Dec: whenever a proposal, summary or model leaves the deal desk for a named client, a version is kept,
+// even if nobody pressed Save. Samples are skipped, and nothing is added if the latest version is identical.
+async function autoKeep(what) {
+  const client = clientOf().trim(); if (!client || /^(sample|illustrative)\b/i.test(client)) return;
+  const head = SAVED.find(x => x.id === S.curId), now = stateJSON(); if (head && (head.data === now || KEPT_JSON === now)) return;
+  await saveVersion({ client: (head && head.client) || client, name: (head && head.name) || client, note: what, auto: true });
+}
 function clientOf() { return S.mode === 'enterprise' ? (S.ent.customer.name || '') : S.mode === 'pe' ? (S.pf.sponsor || '') : S.mode === 'infra' ? (S.inf.customer.name || '') : (S.ch.customer.name || ''); }
 async function versionsOf(id) {
   let list = (SAVEDV[id] || []).slice();
@@ -1606,7 +1623,7 @@ async function openScenarios() {
 }
 async function openHistory(id) {
   const x = SAVED.find(y => y.id === id); if (!x) return; const vs = await versionsOf(id), who = await namesOf(vs.map(y => y.by));
-  dlg(`<h3>History · ${esc(x.name)}</h3><p class="note" style="margin-top:0">${esc(x.client ? 'Client: ' + x.client + '. ' : '')}Newest first. Opening a version makes it your working copy; saving it adds a new version and keeps this one.</p><div class="scroll" style="max-height:60vh"><table class="t"><thead><tr><th>Saved</th><th>By</th><th>What changed</th><th></th></tr></thead><tbody>${vs.map((y, k) => `<tr><td style="white-space:nowrap">${esc(new Date(y.at).toLocaleString('en-US'))}${k === 0 ? ' <span class="chip c-confirmed">Latest</span>' : ''}</td><td>${esc(who(y.by))}</td><td>${esc(y.note || '—')}</td><td class="r">${y.legacy ? `<button class="btn" data-act="load" data-v="${esc(id)}">Open</button>` : `<button class="btn" data-act="load-ver" data-v="${esc(id + '|' + y.id)}">Open this version</button>`}</td></tr>`).join('')}</tbody></table></div><div class="acts"><button class="btn" data-act="open">Back to scenarios</button><button class="btn" data-act="dlg-x">Close</button></div>`);
+  dlg(`<h3>History · ${esc(x.name)}</h3><p class="note" style="margin-top:0">${esc(x.client ? 'Client: ' + x.client + '. ' : '')}Newest first. Opening a version makes it your working copy; saving it adds a new version and keeps this one.</p><div class="scroll" style="max-height:60vh"><table class="t"><thead><tr><th>Saved</th><th>By</th><th>What changed</th><th></th></tr></thead><tbody>${vs.map((y, k) => `<tr><td style="white-space:nowrap">${esc(new Date(y.at).toLocaleString('en-US'))}${k === 0 ? ' <span class="chip c-confirmed">Latest</span>' : ''}</td><td>${esc(who(y.by))}</td><td>${esc(y.note || '—')}${y.auto ? ' <span class="chip c-illustrative">Automatic</span>' : ''}</td><td class="r">${y.legacy ? `<button class="btn" data-act="load" data-v="${esc(id)}">Open</button>` : `<button class="btn" data-act="load-ver" data-v="${esc(id + '|' + y.id)}">Open this version</button>`}</td></tr>`).join('')}</tbody></table></div><div class="acts"><button class="btn" data-act="open">Back to scenarios</button><button class="btn" data-act="dlg-x">Close</button></div>`);
 }
 
 async function connect() {
