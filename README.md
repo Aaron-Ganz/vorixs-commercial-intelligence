@@ -35,6 +35,10 @@ npm run test:excel   # Excel round trip; set XLSX_SKILL to the folder with scrip
 python3 test/team_versions.py   # saved client versions on the deal desk, against a stand-in team database
 ```
 
+## Repository
+
+GitHub `Aaron-Ganz/vorixs-commercial-intelligence`; Vercel deploys `main`. Commits are authored as the repo owner, Aaron-Ganz (its GitHub no-reply address), so deployments keep working if the repo is made private on Vercel's Hobby plan.
+
 ## Earlier versions
 
 The pricing app (deal desk with tiers, approvals and proposals; Quick price, Simple and Full analysis views) was retired on 17 Dec 2026. It is kept on branch `archive/v3-assessment-with-pricing` and in frozen copies; see `docs/ARCHIVE.md`.
