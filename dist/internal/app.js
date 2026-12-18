@@ -757,7 +757,9 @@ async function asUpload(file) {
 }
 
 /* ---------- Start ---------- */
+
 function start(saved) {
+  
   let st = saved && saved.as ? saved : null;
   if (!st) { try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { st = null; } }
   if (st && st.v === 1 && st.as && AS_PROFILES[st.as.profile]) S = Object.assign({ v: 1, as: null, curId: '', curVer: '' }, st);

@@ -633,7 +633,20 @@ async function asUpload(file) {
   S.as = as; renderMain(); window.scrollTo(0, 0); toast(`Loaded ${file.name}`);
 }
 
+function demoMode() {
+  const m = /^#demo-([a-z0-9]{10,40})$/.exec(location.hash || '');
+  try {
+    if (m) { localStorage.setItem('vx-demo', m[1]); history.replaceState(null, '', location.pathname + location.search); }
+    if (/^#demo-off$/.test(location.hash || '')) { localStorage.removeItem('vx-demo'); history.replaceState(null, '', location.pathname + location.search); }
+  } catch (_) { }
+  let code = m ? m[1] : null; try { code = code || localStorage.getItem('vx-demo'); } catch (_) { }
+  const nav = $('vt'), a = $('vt-full');
+  if (code && /^[a-z0-9]{10,40}$/.test(code) && nav && a) { a.href = '/' + code + '/'; nav.hidden = false; } else if (nav) nav.hidden = true;
+}
+window.addEventListener('hashchange', demoMode);
+
 function start(saved) {
+  demoMode();
   let st = saved && saved.as ? saved : null;
   if (!st) { try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { st = null; } }
   if (st && st.v === 1 && st.as && AS_PROFILES[st.as.profile]) S = Object.assign({ v: 1, as: null, curId: '', curVer: '' }, st);

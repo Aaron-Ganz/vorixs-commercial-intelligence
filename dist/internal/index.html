@@ -26,7 +26,7 @@ button,input,select{font:inherit;color:inherit}
 .hdr-in{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px max(3vw,16px);min-height:76px}
 .wm{font:700 22px/1 var(--sans);letter-spacing:.32em}
 .hdr-r{text-align:right}
-.vt{display:inline-flex;margin-top:8px;border:1px solid rgba(255,255,255,.35);border-radius:2px;font:600 11.5px/1 var(--sans)}.vt a,.vt span{padding:7px 10px;color:#DCE5FF;text-decoration:none}.vt a:hover{background:rgba(255,255,255,.12);color:#fff}.vt span{background:#fff;color:#171C59}.hdr-r .ci{font:600 12px/1.2 var(--sans);letter-spacing:.28em}.hdr-r .sub{font-size:12px;color:#C9D6F7;margin-top:4px}
+.vt[hidden]{display:none}.vt{display:inline-flex;margin-top:8px;border:1px solid rgba(255,255,255,.35);border-radius:2px;font:600 11.5px/1 var(--sans)}.vt a,.vt span{padding:7px 10px;color:#DCE5FF;text-decoration:none}.vt a:hover{background:rgba(255,255,255,.12);color:#fff}.vt span{background:#fff;color:#171C59}.hdr-r .ci{font:600 12px/1.2 var(--sans);letter-spacing:.28em}.hdr-r .sub{font-size:12px;color:#C9D6F7;margin-top:4px}
 
 /* Top: title and the four choices */
 .top{background:#fff;border-bottom:1px solid var(--line)}
@@ -149,7 +149,7 @@ dialog.dlg input[type=text]{width:100%;height:44px;border:1px solid #C9D2E0;bord
 <body>
 <header class="hdr">
   <div class="grid"></div>
-  <div class="hdr-in"><div class="wm" aria-label="Vorixs">VORIXS</div><div class="hdr-r"><div class="ci">ECONOMIC ASSESSMENT</div><div class="sub">What doing nothing costs, and what Vorixs could save</div><nav class="vt" aria-label="Switch app"><span aria-current="page">Savings view</span><a href="https://claude.ai/artifact/KF1YNMETEtgcXFDR2P1QM9" target="_blank" rel="noopener">Full app</a></nav></div></div>
+  <div class="hdr-in"><div class="wm" aria-label="Vorixs">VORIXS</div><div class="hdr-r"><div class="ci">ECONOMIC ASSESSMENT</div><div class="sub">What doing nothing costs, and what Vorixs could save</div><nav class="vt" id="vt" aria-label="Switch app"><span aria-current="page">Savings view</span><a id="vt-full" href="https://claude.ai/artifact/KF1YNMETEtgcXFDR2P1QM9" target="_blank" rel="noopener">Full app</a></nav></div></div>
 </header>
 <main id="main"></main>
 <div class="toast" id="toast" role="status"></div>

@@ -60,17 +60,27 @@ for (const t of ['internal', 'customer']) {
 }
 // The full app (pricing views, for demos) is served beside the savings page at /full on the public site.
 // Built output kept in legacy/full-app; see its README. It shows Vorixs pricing by design, so it is outside the no-pricing check.
-const FULL = path.join(__dirname, 'legacy', 'full-app'), FULL_OUT = path.join(OUT, 'customer', 'full');
-fs.mkdirSync(FULL_OUT, { recursive: true });
-for (const f of fs.readdirSync(FULL).filter(f => /\.(js|html)$/.test(f))) fs.copyFileSync(path.join(FULL, f), path.join(FULL_OUT, f));
+// It sits at a hidden address, /<demo code>/, reached only from a demo link (#demo-<code>); see config/demo-code.txt.
+const FULL = path.join(__dirname, 'legacy', 'full-app'), CODE_FILE = path.join(__dirname, 'config', 'demo-code.txt');
+const DEMO = (process.env.VX_DEMO_CODE || (fs.existsSync(CODE_FILE) ? fs.readFileSync(CODE_FILE, 'utf8') : '')).trim();
+let FULL_DIR = '';
+if (/^[a-z0-9]{10,40}$/.test(DEMO)) {
+  FULL_DIR = DEMO; const FULL_OUT = path.join(OUT, 'customer', DEMO); fs.mkdirSync(FULL_OUT, { recursive: true });
+  for (const f of fs.readdirSync(FULL).filter(f => /\.(js|html)$/.test(f))) {
+    let txt = fs.readFileSync(path.join(FULL, f), 'utf8');
+    if (f === 'index.html') txt = txt.split('src="/full/').join('src="/' + DEMO + '/');
+    fs.writeFileSync(path.join(FULL_OUT, f), txt);
+  }
+} else console.log('No demo code: the full app is not included in the public site.');
 // Leak check: internal identifiers and data must not appear anywhere in the customer bundle
 const banned = ['from $150K', '$50K a year', 'Universal reference', 'Titan', 'Aaron', 'LLR', 'VXInternal', 'VXCommercial', 'commissionPresets', 'approvalBands', 'belowFloor', 'S.deal', 'S.cfg', 'Universal Enterprise', 'Strategic Portfolio', 'valueCaptured', 'pricingBaseTiers', 'archetypeTier', 'Commission', 'Approval', 'REVIEW', 'floor', 'capture', 'commission', 'pricing base', 'TA Associates', 'LLR Partners', '@internal', '@customer', '__BUILD__'];
 const cdir = path.join(OUT, 'customer'); let leaks = [];
-const cfiles = fs.readdirSync(cdir).filter(f => fs.statSync(path.join(cdir, f)).isFile()).concat(fs.existsSync(path.join(cdir, 'full')) ? fs.readdirSync(path.join(cdir, 'full')).map(f => 'full/' + f) : []);
+const cfiles = fs.readdirSync(cdir).filter(f => fs.statSync(path.join(cdir, f)).isFile()).concat(FULL_DIR ? fs.readdirSync(path.join(cdir, FULL_DIR)).map(f => FULL_DIR + '/' + f) : []);
 for (const f of cfiles) { const txt = fs.readFileSync(path.join(cdir, f), 'utf8').replace(/Math\.floor/g, ''); banned.forEach(b => { if (txt.includes(b)) leaks.push(f + ': ' + b); }); ['titan', 'aaron', "'llr", "'ta'", "'ta-", 'associates'].forEach(b => { if (txt.toLowerCase().includes(b)) leaks.push(f + ': ' + b + ' (any case)'); }); }
 // No Vorixs pricing in either build (Sara and Aaron, 17 Dec 2026): the tool shows savings before licensing only
 const noPrice = ['License_Fee', 'Implementation_Fee', 'Return on investment', 'Payback', 'payback', 'Net savings', 'net savings', 'Continuation', 'Commercial & Strategic', 'Universal', 'priced in your proposal', 'Vorixs investment', 'Investment in Vorixs', 'license fee', 'per-agent fees', 'wholesale', 'Quick price', 'See the detail'];
 for (const t of ['internal', 'customer']) for (const f of fs.readdirSync(path.join(OUT, t)).filter(f => /\.(js|html)$/.test(f) && f !== 'library.js')) { const txt = fs.readFileSync(path.join(OUT, t, f), 'utf8'); noPrice.forEach(b => { if (txt.includes(b)) leaks.push(t + ' ' + f + ': pricing text "' + b + '"'); }); }
+if (DEMO) for (const t of ['internal', 'customer']) for (const f of fs.readdirSync(path.join(OUT, t)).filter(f => /\.(js|html)$/.test(f))) if (fs.readFileSync(path.join(OUT, t, f), 'utf8').includes(DEMO)) leaks.push(t + ' ' + f + ': contains the demo code');
 const idir = path.join(OUT, 'internal');
 for (const f of fs.readdirSync(idir).filter(f => f.endsWith('.js') || f.endsWith('.html'))) { const txt = fs.readFileSync(path.join(idir, f), 'utf8'); ['@internal', '@customer', '__BUILD__'].forEach(b => { if (txt.includes(b)) leaks.push('internal ' + f + ': marker ' + b); }); }
 if (leaks.length) { console.error('LEAK CHECK FAILED\n' + leaks.join('\n')); process.exit(1); }
