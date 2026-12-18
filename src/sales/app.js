@@ -301,14 +301,11 @@ document.addEventListener('click', async e => {
    nothing is overwritten. Kept in the deal desk's team database (collection "assessments"); the retired pricing app's
    "scenarios" are left untouched. Downloading a one-pager or Excel model for a named client keeps a version too. */
 let DB = null, USER = null, ME = null, SAVED = [], SAVED_OK = false, SESSIONV = {};
-// The retired full pricing app as it stood on 17 Dec (frozen copy); linked from the deal desk only
-const FULL_APP = 'https://claude.ai/artifact/KF1YNMETEtgcXFDR2P1QM9';
 const asJSON = () => JSON.stringify(S.as);
 function teamBar() {
   const cur = SAVED.find(x => x.id === S.curId);
   return `<div class="team"><span class="cur" id="teamCur">${cur ? `Saved as <b>${esc(cur.name)}</b> · version ${esc(String(cur.versions || 1))}` : 'Not saved yet'}</span>
-    <button type="button" class="btn" data-act="sv-save">Save version</button><button type="button" class="btn" data-act="sv-open">Saved clients</button>
-    <a class="alt" href="${FULL_APP}" target="_blank" rel="noopener" title="Opens the archived pricing app in a new tab">Full pricing app ↗</a></div>`;
+    <button type="button" class="btn" data-act="sv-save">Save version</button><button type="button" class="btn" data-act="sv-open">Saved clients</button></div>`;
 }
 function updateTeam() { const el = $('teamCur'); if (!el) return; const cur = SAVED.find(x => x.id === S.curId); if (cur) { el.textContent = ''; el.append('Saved as ', Object.assign(document.createElement('b'), { textContent: cur.name }), ` · version ${cur.versions || 1}`); } else el.textContent = 'Not saved yet'; }
 function dlg(html) { $('dlg-in').innerHTML = html; const d = $('dlg'); try { d.showModal(); } catch (_) { d.setAttribute('open', ''); } }

@@ -2,7 +2,7 @@
 
 A presale tool for sales leaders. Pick a client type, enter what the client knows, and the page shows two numbers: **what securing the business costs without Vorixs** (red) and **how much of it Vorixs could save** (green). Savings are shown **before Vorixs licensing**, so pricing can later be set as a share of them. There is no Vorixs pricing anywhere in the tool.
 
-**Live:** public site on Vercel (`dist/customer`); deal desk copy as a private Claude artifact (`dist/internal`). Both builds show the same page.
+**Live:** public site on Vercel (`dist/customer`); deal desk copy as a private Claude artifact (`dist/internal`). Both builds show the same page. A small **Savings view | Full app** toggle in the header opens the full pricing app for demos: at `/full` on the public site (built output in `legacy/full-app`), and as a private Claude artifact from the deal desk. The full app shows Vorixs pricing; the savings page never does.
 
 ## What the page does
 
@@ -22,6 +22,7 @@ src/ui/viz.js          Number formatting
 src/data/library.js    Benchmarks and client-type templates
 build.js               Builds dist/internal and dist/customer; fails on internal names or any pricing text
 test/                  Math check, layout sweep, Excel round trip (Playwright + Chrome; LibreOffice for Excel)
+legacy/full-app/        The full pricing app served at /full (built output; see its README)
 docs/                  Decisions log and archive notes
 ```
 

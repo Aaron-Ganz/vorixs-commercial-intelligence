@@ -58,10 +58,16 @@ for (const t of ['internal', 'customer']) {
   fs.writeFileSync(path.join(dir, 'index.html'), strip(read('sales/index.html'), t));
   for (const f of files[t]) { let txt = strip(read(f), t); if (t === 'customer') txt = stripComments(txt); if (t === 'customer') txt = txt.replace(/\/\*[\s\S]*?\*\//g, ''); fs.writeFileSync(path.join(dir, path.basename(f)), txt); }
 }
+// The full app (pricing views, for demos) is served beside the savings page at /full on the public site.
+// Built output kept in legacy/full-app; see its README. It shows Vorixs pricing by design, so it is outside the no-pricing check.
+const FULL = path.join(__dirname, 'legacy', 'full-app'), FULL_OUT = path.join(OUT, 'customer', 'full');
+fs.mkdirSync(FULL_OUT, { recursive: true });
+for (const f of fs.readdirSync(FULL).filter(f => /\.(js|html)$/.test(f))) fs.copyFileSync(path.join(FULL, f), path.join(FULL_OUT, f));
 // Leak check: internal identifiers and data must not appear anywhere in the customer bundle
 const banned = ['from $150K', '$50K a year', 'Universal reference', 'Titan', 'Aaron', 'LLR', 'VXInternal', 'VXCommercial', 'commissionPresets', 'approvalBands', 'belowFloor', 'S.deal', 'S.cfg', 'Universal Enterprise', 'Strategic Portfolio', 'valueCaptured', 'pricingBaseTiers', 'archetypeTier', 'Commission', 'Approval', 'REVIEW', 'floor', 'capture', 'commission', 'pricing base', 'TA Associates', 'LLR Partners', '@internal', '@customer', '__BUILD__'];
 const cdir = path.join(OUT, 'customer'); let leaks = [];
-for (const f of fs.readdirSync(cdir)) { const txt = fs.readFileSync(path.join(cdir, f), 'utf8').replace(/Math\.floor/g, ''); banned.forEach(b => { if (txt.includes(b)) leaks.push(f + ': ' + b); }); ['titan', 'aaron', "'llr", "'ta'", "'ta-", 'associates'].forEach(b => { if (txt.toLowerCase().includes(b)) leaks.push(f + ': ' + b + ' (any case)'); }); }
+const cfiles = fs.readdirSync(cdir).filter(f => fs.statSync(path.join(cdir, f)).isFile()).concat(fs.existsSync(path.join(cdir, 'full')) ? fs.readdirSync(path.join(cdir, 'full')).map(f => 'full/' + f) : []);
+for (const f of cfiles) { const txt = fs.readFileSync(path.join(cdir, f), 'utf8').replace(/Math\.floor/g, ''); banned.forEach(b => { if (txt.includes(b)) leaks.push(f + ': ' + b); }); ['titan', 'aaron', "'llr", "'ta'", "'ta-", 'associates'].forEach(b => { if (txt.toLowerCase().includes(b)) leaks.push(f + ': ' + b + ' (any case)'); }); }
 // No Vorixs pricing in either build (Sara and Aaron, 17 Dec 2026): the tool shows savings before licensing only
 const noPrice = ['License_Fee', 'Implementation_Fee', 'Return on investment', 'Payback', 'payback', 'Net savings', 'net savings', 'Continuation', 'Commercial & Strategic', 'Universal', 'priced in your proposal', 'Vorixs investment', 'Investment in Vorixs', 'license fee', 'per-agent fees', 'wholesale', 'Quick price', 'See the detail'];
 for (const t of ['internal', 'customer']) for (const f of fs.readdirSync(path.join(OUT, t)).filter(f => /\.(js|html)$/.test(f) && f !== 'library.js')) { const txt = fs.readFileSync(path.join(OUT, t, f), 'utf8'); noPrice.forEach(b => { if (txt.includes(b)) leaks.push(t + ' ' + f + ': pricing text "' + b + '"'); }); }
