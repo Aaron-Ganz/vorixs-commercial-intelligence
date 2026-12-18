@@ -1,0 +1,59 @@
+
+(function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(); else root.VXDemos = f(); })(this, function () {
+  const cohort = (id, archetype, count, extra = {}) => Object.assign({ id, archetype, count, participating: true }, extra);
+  return {
+    enterprise: [
+      { id: 'demo-ent', label: 'Enterprise software (sample)', archetype: 'ent-software', customer: { name: 'Sample enterprise software company', industry: 'Enterprise software' } },
+      { id: 'demo-ai', label: 'AI-native platform (sample)', archetype: 'ai-native', customer: { name: 'Sample AI-native platform', industry: 'AI-native platform' } },
+      { id: 'demo-hc', label: 'Healthcare technology (sample)', archetype: 'health-tech', customer: { name: 'Sample healthcare technology company', industry: 'Healthcare technology' } },
+      { id: 'demo-smb', label: 'Growth-stage SaaS (sample)', archetype: 'growth-saas', customer: { name: 'Sample growth-stage SaaS company', industry: 'B2B software' } },
+      { id: 'demo-mm', label: 'Mid-market SaaS (sample)', archetype: 'midmarket-saas', customer: { name: 'Sample mid-market SaaS company', industry: 'B2B software' } },
+      { id: 'demo-peco', label: 'PE-backed software company (sample)', archetype: 'midmarket-saas', customer: { name: 'Sample PE-backed software company', industry: 'Vertical software' } }
+    ],
+
+    infra: [
+      { id: 'demo-campus', label: 'AI campus operator (sample)', customer: { name: 'Sample AI campus operator', industry: 'AI data center campus' },
+        s: { kind: 'operator', caseId: 'base', itLoadMW: 100, operatorShare: 1, tenantAttributable: false, utilization: 0.85, revenuePerMW: 2351280, contributionMargin: 0.5, monetizeShare: 0.5, buildCostPerMW: null,
+          compute: { method: 'overhead', eligible: 20e6, affected: 0.3, altOverhead: 0.2, avoidable: 0.25, altCost: null, vxCost: null, opsPerYear: null, altUs: null, vxUs: 11, costPerCoreHour: null },
+          secInfraAlt: 600000, secInfraAvoid: 0.25, fteAlt: 3, fteAvoided: 1, fteCost: 185000, migrationAvoided: 2e6, retrofitAvoided: 0, oneTimeYear: 1, expansionMWPerYear: 0, realizationY1: 0.5, discountRate: 0.12,
+          tenants: { enabled: true, count: 40, adoption: 0.15, price: 50000, wholesale: 15000, delivery: 10000, growth: 0.1 },
+          investment: { annualFee: 500000, stepUpFee: null, stepUpYear: 2, escalator: 0.05, support: 0, implementation: 0 }, conf: {} } },
+      { id: 'demo-colo', label: 'Colocation landlord (sample)', customer: { name: 'Sample colocation provider', industry: 'Colocation data centers' },
+        s: { kind: 'landlord', caseId: 'base', itLoadMW: 60, operatorShare: 0.1, tenantAttributable: false, utilization: 0.9, revenuePerMW: 2351280, contributionMargin: 0.5, monetizeShare: 1, buildCostPerMW: null,
+          compute: { method: 'overhead', eligible: 3e6, affected: 0.3, altOverhead: 0.2, avoidable: 0.25, altCost: null, vxCost: null, opsPerYear: null, altUs: null, vxUs: 11, costPerCoreHour: null },
+          secInfraAlt: 400000, secInfraAvoid: 0.25, fteAlt: 2, fteAvoided: 1, fteCost: 185000, migrationAvoided: 750000, retrofitAvoided: 0, oneTimeYear: 1, expansionMWPerYear: 0, realizationY1: 0.5, discountRate: 0.12,
+          tenants: { enabled: true, count: 120, adoption: 0.15, price: 36000, wholesale: 12000, delivery: 6000, growth: 0.05 },
+          investment: { annualFee: 500000, stepUpFee: null, stepUpYear: 2, escalator: 0.05, support: 0, implementation: 0 }, conf: {} } },
+      { id: 'demo-greenfield', label: 'Greenfield AI campus (sample)', customer: { name: 'Sample greenfield AI campus developer', industry: 'AI infrastructure development' },
+        s: { kind: 'greenfield', caseId: 'base', itLoadMW: 50, operatorShare: 1, tenantAttributable: false, utilization: 0.8, revenuePerMW: 2351280, contributionMargin: 0.5, monetizeShare: 0.5, buildCostPerMW: null,
+          compute: { method: 'overhead', eligible: 8e6, affected: 0.3, altOverhead: 0.2, avoidable: 0.25, altCost: null, vxCost: null, opsPerYear: null, altUs: null, vxUs: 11, costPerCoreHour: null },
+          secInfraAlt: 500000, secInfraAvoid: 0.25, fteAlt: 2, fteAvoided: 1, fteCost: 185000, migrationAvoided: 0, retrofitAvoided: 3e6, oneTimeYear: 3, expansionMWPerYear: 50, realizationY1: 0.5, discountRate: 0.12,
+          tenants: { enabled: true, count: 20, adoption: 0.15, price: 60000, wholesale: 18000, delivery: 12000, growth: 0.25 },
+          investment: { annualFee: 500000, stepUpFee: null, stepUpYear: 2, escalator: 0.05, support: 0, implementation: 0 }, conf: {} } }
+    ],
+
+    channel: [
+      { id: 'demo-msp', neutral: 'Illustrative MSP distribution model', customer: { name: 'Sample managed service provider', industry: 'MSP / MSSP' },
+        c: { caseId: 'base', partnerType: 'msp', addressable: 400, eligible: 1, adoption: 0.25, retention: 1, growth: 0, acqPerYear: 0, ramp: [1, 1, 1, 1, 1], licenseModel: 'wholesale', revShare: 0.3, unlimitedFee: null, minCommit: 0, volumeThreshold: null, volumeDiscount: 0, enablementCost: 0,
+          segments: [{ id: 'blended', label: 'Blended', share: 1, price: 25000, wholesale: 10000, delivery: 5000 }] } },
+      { id: 'demo-platform', label: 'Embedded SaaS platform (sample)', customer: { name: 'Sample software platform', industry: 'Embedded technology platform' },
+        c: { caseId: 'base', partnerType: 'platform', addressable: 2000, eligible: 0.6, adoption: 0.15, retention: 0.9, growth: 0.1, acqPerYear: 0, ramp: [0.4, 0.7, 1, 1, 1], licenseModel: 'wholesale', revShare: 0.3, unlimitedFee: null, minCommit: 250000, volumeThreshold: null, volumeDiscount: 0, enablementCost: 150000,
+          segments: [{ id: 'smb', label: 'SMB', share: 0.6, price: 3000, wholesale: 1200, delivery: 600 }, { id: 'mid', label: 'Mid-market', share: 0.3, price: 25000, wholesale: 10000, delivery: 5000 }, { id: 'ent', label: 'Enterprise', share: 0.1, price: 100000, wholesale: 40000, delivery: 20000 }] } }
+    ],
+    portfolios: [
+      { id: 'pf-a', neutral: 'Illustrative growth-equity portfolio A (20 companies)',
+        cohorts: [cohort('a-es', 'ent-software', 8), cohort('a-ht', 'health-tech', 4), cohort('a-fs', 'fin-services', 3), cohort('a-ai', 'ai-native', 3), cohort('a-le', 'large-ent', 2)],
+        commercialization: { companies: 0, addressable: 200, adoption: 0.15, price: 20000, wholesale: 7500, delivery: 4000 } },
+      { id: 'pf-b', neutral: 'Illustrative growth-equity portfolio B (20 companies)',
+        cohorts: [cohort('b-mm', 'midmarket-saas', 8), cohort('b-es', 'ent-software', 4), cohort('b-ht', 'health-tech', 3), cohort('b-ai', 'ai-native', 2), cohort('b-msp', 'msp', 2, { label: 'Managed technology / distribution' }), cohort('b-ft', 'fin-services', 1, { label: 'Financial technology' })],
+        commercialization: { companies: 5, addressable: 200, adoption: 0.15, price: 20000, wholesale: 7500, delivery: 4000 } }
+    ],
+
+    agentExample: { current: 5000, growth: 0.5, price: 240, listDiscount: 0, cap: null, basis: 'per-agent', avoidable: 0.75, fee: 250000, escalator: 0 },
+
+    threePathExample: { existing: 3000000, altIncremental: 1500000, vxIncremental: 600000 },
+        mspModel: { addressable: 400, eligible: 1, adoption: 0.25, price: 25000, wholesale: 10000, delivery: 5000, marginMode: 'explicit', growth: 0, acqPerYear: 0 }
+  };
+});
+
+(function (r) { var d = typeof module === "object" && module.exports ? module.exports : r.VXDemos; if (d) d.proposals = {"demos":{"demo-ent":{"archetype":"ent-software","annualFee":50000,"stepUpFee":250000,"stepUpYear":2,"escalator":0.05},"demo-ai":{"archetype":"ai-native","annualFee":84000,"stepUpFee":250000,"stepUpYear":2,"escalator":0.05},"demo-hc":{"archetype":"health-tech","annualFee":39000,"stepUpFee":150000,"stepUpYear":2,"escalator":0.05},"demo-smb":{"archetype":"growth-saas","annualFee":15000,"stepUpFee":50000,"stepUpYear":2,"escalator":0.05},"demo-mm":{"archetype":"midmarket-saas","annualFee":34000,"stepUpFee":150000,"stepUpYear":2,"escalator":0.05},"demo-peco":{"archetype":"midmarket-saas","annualFee":34000,"stepUpFee":150000,"stepUpYear":2,"escalator":0.05}},"portfolios":{"pf-a":{"a-es":{"archetype":"ent-software","investment":250000,"entryFee":50000},"a-ht":{"archetype":"health-tech","investment":150000,"entryFee":39000},"a-fs":{"archetype":"fin-services","investment":250000,"entryFee":50000},"a-ai":{"archetype":"ai-native","investment":250000,"entryFee":84000},"a-le":{"archetype":"large-ent","investment":500000,"entryFee":100000}},"pf-b":{"b-mm":{"archetype":"midmarket-saas","investment":150000,"entryFee":34000},"b-es":{"archetype":"ent-software","investment":250000,"entryFee":50000},"b-ht":{"archetype":"health-tech","investment":150000,"entryFee":39000},"b-ai":{"archetype":"ai-native","investment":250000,"entryFee":84000},"b-msp":{"archetype":"msp","investment":150000,"entryFee":34000},"b-ft":{"archetype":"fin-services","investment":250000,"entryFee":50000}}},"infra":{"demo-campus":{"annualFee":208000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05},"demo-colo":{"annualFee":106000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05},"demo-greenfield":{"annualFee":122000,"stepUpFee":500000,"stepUpYear":2,"escalator":0.05}}}; })(this);
