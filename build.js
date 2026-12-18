@@ -58,20 +58,31 @@ for (const t of ['internal', 'customer']) {
   fs.writeFileSync(path.join(dir, 'index.html'), strip(read('sales/index.html'), t));
   for (const f of files[t]) { let txt = strip(read(f), t); if (t === 'customer') txt = stripComments(txt); if (t === 'customer') txt = txt.replace(/\/\*[\s\S]*?\*\//g, ''); fs.writeFileSync(path.join(dir, path.basename(f)), txt); }
 }
+// Temporary lock (18 Dec): while config/site-locked.txt exists, the public site is only a holding page.
+const LOCKED = fs.existsSync(path.join(__dirname, 'config', 'site-locked.txt'));
+if (LOCKED) {
+  const cdir0 = path.join(OUT, 'customer'); fs.rmSync(cdir0, { recursive: true, force: true }); fs.mkdirSync(cdir0, { recursive: true });
+  fs.writeFileSync(path.join(cdir0, 'index.html'), `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="data:,"><title>Vorixs</title>
+<style>*{box-sizing:border-box}html,body{margin:0;height:100%}body{display:flex;flex-direction:column;font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#101B30;background:#F5F6FA}
+header{position:relative;background:linear-gradient(90deg,#2338B5 0%,#202E94 42%,#171C59 100%);color:#fff;padding:22px max(3vw,16px)}header:before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.075) 1px,transparent 1px);background-size:28px 28px}
+header b{position:relative;font-size:22px;letter-spacing:.32em}main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 20px;text-align:center}h1{font:600 28px/1.2 Georgia,serif;margin:0 0 10px}p{margin:0;color:#586378}</style></head>
+<body><header><b>VORIXS</b></header><main><div><h1>This page is temporarily unavailable.</h1><p>Please check back soon, or contact your Vorixs representative.</p></div></main></body></html>
+`);
+}
 // The full app (pricing views, for demos) is served beside the savings page at /full on the public site.
 // Built output kept in legacy/full-app; see its README. It shows Vorixs pricing by design, so it is outside the no-pricing check.
 // It sits at a hidden address, /<demo code>/, reached only from a demo link (#demo-<code>); see config/demo-code.txt.
 const FULL = path.join(__dirname, 'legacy', 'full-app'), CODE_FILE = path.join(__dirname, 'config', 'demo-code.txt');
 const DEMO = (process.env.VX_DEMO_CODE || (fs.existsSync(CODE_FILE) ? fs.readFileSync(CODE_FILE, 'utf8') : '')).trim();
 let FULL_DIR = '';
-if (/^[a-z0-9]{10,40}$/.test(DEMO)) {
+if (!LOCKED && /^[a-z0-9]{10,40}$/.test(DEMO)) {
   FULL_DIR = DEMO; const FULL_OUT = path.join(OUT, 'customer', DEMO); fs.mkdirSync(FULL_OUT, { recursive: true });
   for (const f of fs.readdirSync(FULL).filter(f => /\.(js|html)$/.test(f))) {
     let txt = fs.readFileSync(path.join(FULL, f), 'utf8');
     if (f === 'index.html') txt = txt.split('src="/full/').join('src="/' + DEMO + '/');
     fs.writeFileSync(path.join(FULL_OUT, f), txt);
   }
-} else console.log('No demo code: the full app is not included in the public site.');
+} else console.log(LOCKED ? 'Public site locked (config/site-locked.txt): holding page only.' : 'No demo code: the full app is not included in the public site.');
 // Leak check: internal identifiers and data must not appear anywhere in the customer bundle
 const banned = ['from $150K', '$50K a year', 'Universal reference', 'Titan', 'Aaron', 'LLR', 'VXInternal', 'VXCommercial', 'commissionPresets', 'approvalBands', 'belowFloor', 'S.deal', 'S.cfg', 'Universal Enterprise', 'Strategic Portfolio', 'valueCaptured', 'pricingBaseTiers', 'archetypeTier', 'Commission', 'Approval', 'REVIEW', 'floor', 'capture', 'commission', 'pricing base', 'TA Associates', 'LLR Partners', '@internal', '@customer', '__BUILD__'];
 const cdir = path.join(OUT, 'customer'); let leaks = [];
